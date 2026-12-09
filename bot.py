@@ -5,7 +5,7 @@ from telegram import Bot
 # Telegram Bot
 # =========================
 
-TOKEN = 9295825735:AAFen80X2bC5we6Wahgr9PPYKUGyAsRQIzg
+TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = "@InfinityAnimeIR"
 
 bot = Bot(token=TOKEN)
