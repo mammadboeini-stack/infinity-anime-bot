@@ -4,7 +4,6 @@ import requests
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
-# اسم انیمه‌ای که می‌خواهی عکسش پیدا شود
 ANIME_NAME = "One Piece"
 
 caption = """🎭🔥 GUESS THE ANIME!
@@ -22,14 +21,25 @@ No cheating! 😎
 ⚔️ Infinity Anime ⚔️"""
 
 
-# پیدا کردن عکس انیمه
-search_url = "https://api.jikan.moe/v4/anime"
+# پیدا کردن عکس در Wikimedia Commons
+search_url = "https://commons.wikimedia.org/w/api.php"
+
+params = {
+    "action": "query",
+    "generator": "search",
+    "gsrsearch": ANIME_NAME,
+    "gsrnamespace": 6,
+    "gsrlimit": 1,
+    "prop": "imageinfo",
+    "iiprop": "url",
+    "format": "json"
+}
 
 response = requests.get(
     search_url,
-    params={
-        "q": ANIME_NAME,
-        "limit": 1
+    params=params,
+    headers={
+        "User-Agent": "InfinityAnimeBot/1.0"
     },
     timeout=30
 )
@@ -38,15 +48,29 @@ response.raise_for_status()
 
 data = response.json()
 
-if not data.get("data"):
-    raise Exception("Anime not found!")
+pages = data.get("query", {}).get("pages", {})
 
-anime = data["data"][0]
+if not pages:
+    raise Exception("No image found!")
 
-image_url = anime["images"]["jpg"]["large_image_url"]
+page = next(iter(pages.values()))
+
+image_url = page["imageinfo"][0]["url"]
 
 
-# فرستادن عکس + متن به تلگرام
+# دانلود عکس
+image_response = requests.get(
+    image_url,
+    headers={
+        "User-Agent": "InfinityAnimeBot/1.0"
+    },
+    timeout=30
+)
+
+image_response.raise_for_status()
+
+
+# ارسال عکس به تلگرام
 telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
 
 response = requests.post(
@@ -56,11 +80,14 @@ response = requests.post(
         "caption": caption
     },
     files={
-        "photo": requests.get(image_url, timeout=30).content
+        "photo": (
+            "anime.jpg",
+            image_response.content
+        )
     },
     timeout=30
 )
 
 response.raise_for_status()
 
-print("Photo found and post sent successfully!")
+print("Photo found and sent successfully!")
