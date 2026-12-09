@@ -1,12 +1,26 @@
 import os
+import random
 import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
-ANIME_NAME = "One Piece"
+anime_list = [
+    "One Piece",
+    "Naruto",
+    "Bleach",
+    "Demon Slayer",
+    "Attack on Titan",
+    "Jujutsu Kaisen",
+    "My Hero Academia",
+    "Death Note",
+    "Dragon Ball",
+    "Solo Leveling"
+]
 
-caption = """🎭🔥 GUESS THE ANIME!
+ANIME_NAME = random.choice(anime_list)
+
+caption = f"""🎭🔥 GUESS THE ANIME!
 
 🇮🇷 فارسی:
 حدس بزن این انیمه چیه! 👀
@@ -20,8 +34,7 @@ No cheating! 😎
 
 ⚔️ Infinity Anime ⚔️"""
 
-
-# پیدا کردن عکس در Wikimedia Commons
+# پیدا کردن عکس
 search_url = "https://commons.wikimedia.org/w/api.php"
 
 params = {
@@ -38,39 +51,31 @@ params = {
 response = requests.get(
     search_url,
     params=params,
-    headers={
-        "User-Agent": "InfinityAnimeBot/1.0"
-    },
+    headers={"User-Agent": "InfinityAnimeBot/1.0"},
     timeout=30
 )
 
 response.raise_for_status()
 
 data = response.json()
-
 pages = data.get("query", {}).get("pages", {})
 
 if not pages:
     raise Exception("No image found!")
 
 page = next(iter(pages.values()))
-
 image_url = page["imageinfo"][0]["url"]
-
 
 # دانلود عکس
 image_response = requests.get(
     image_url,
-    headers={
-        "User-Agent": "InfinityAnimeBot/1.0"
-    },
+    headers={"User-Agent": "InfinityAnimeBot/1.0"},
     timeout=30
 )
 
 image_response.raise_for_status()
 
-
-# ارسال عکس به تلگرام
+# ارسال به تلگرام
 telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
 
 response = requests.post(
@@ -80,14 +85,11 @@ response = requests.post(
         "caption": caption
     },
     files={
-        "photo": (
-            "anime.jpg",
-            image_response.content
-        )
+        "photo": ("anime.jpg", image_response.content)
     },
     timeout=30
 )
 
 response.raise_for_status()
 
-print("Photo found and sent successfully!")
+print(f"Posted: {ANIME_NAME}")
