@@ -1,46 +1,90 @@
-import os
 import requests
-from datetime import datetime
+from telegram import Bot
 
-TOKEN = os.environ["TELEGRAM_TOKEN"]
-CHANNEL = "@InfinityAnimeIR"
+# =========================
+# Telegram Bot
+# =========================
 
-posts = [
-    """🎭🔥 GUESS THE ANIME!
+TOKEN = 9295825735:AAFen80X2bC5we6Wahgr9PPYKUGyAsRQIzg
+CHAT_ID = "@InfinityAnimeIR"
 
-🇮🇷 فارسی:
-حدس بزن این انیمه چیه! 👀
-جوابت رو در کامنت‌ها بنویس.
-تقلب ممنوع! 😎
+bot = Bot(token=TOKEN)
 
-🇬🇧 English:
-Can you guess the anime? 👀
-Write your answer in the comments.
-No cheating! 😎
 
-⚔️ Infinity Anime ⚔️""",
+# =========================
+# پیدا کردن عکس انیمه
+# =========================
 
-    """🔥 ANIME OF THE DAY
+def find_anime_image(anime_name):
 
-🇮🇷 فارسی:
-امروز وقت معرفی یک انیمه جذابه! 🌌
+    url = "https://api.jikan.moe/v4/anime"
 
-🇬🇧 English:
-It's time for today's anime recommendation! 🌌
+    params = {
+        "q": anime_name,
+        "limit": 1
+    }
 
-⚔️ Infinity Anime ⚔️"""
-]
+    response = requests.get(url, params=params)
 
-index = datetime.utcnow().timetuple().tm_yday % len(posts)
-text = posts[index]
+    if response.status_code != 200:
+        return None
 
-url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
+    data = response.json()
 
-response = requests.post(
-    url,
-    data={"chat_id": CHANNEL, "text": text},
-    timeout=30
+    if not data.get("data"):
+        return None
+
+    anime = data["data"][0]
+
+    image = (
+        anime
+        .get("images", {})
+        .get("jpg", {})
+        .get("large_image_url")
+    )
+
+    return image
+
+
+# =========================
+# ارسال عکس + متن
+# =========================
+
+def send_anime_post(anime_name, text):
+
+    image_url = find_anime_image(anime_name)
+
+    if image_url:
+
+        bot.send_photo(
+            chat_id=CHAT_ID,
+            photo=image_url,
+            caption=text
+        )
+
+        print("✅ عکس و متن ارسال شد.")
+
+    else:
+
+        bot.send_message(
+            chat_id=CHAT_ID,
+            text=text
+        )
+
+        print("⚠️ عکس پیدا نشد؛ فقط متن ارسال شد.")
+
+
+# =========================
+# تست بات
+# =========================
+
+send_anime_post(
+    "One Piece",
+    """🔥 معرفی انیمه One Piece
+
+🏴‍☠️ یکی از محبوب‌ترین انیمه‌های ماجراجویی و فانتزی.
+
+⭐ مناسب برای طرفداران داستان‌های طولانی و هیجان‌انگیز.
+
+🎌 Infinity Anime"""
 )
-
-response.raise_for_status()
-print("Post sent successfully!")
