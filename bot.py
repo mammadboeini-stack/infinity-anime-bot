@@ -20,55 +20,52 @@ No cheating! 😎
 
 ⚔️ Infinity Anime ⚔️"""
 
-# جستجوی چند تصویر
-search_url = "https://commons.wikimedia.org/w/api.php"
-
-params = {
-    "action": "query",
-    "generator": "search",
-    "gsrsearch": f"{ANIME_NAME} anime",
-    "gsrnamespace": 6,
-    "gsrlimit": 10,
-    "prop": "imageinfo",
-    "iiprop": "url",
-    "format": "json"
+# پیدا کردن انیمه و عکس
+query = """
+query ($search: String) {
+  Media(search: $search, type: ANIME) {
+    title {
+      romaji
+      english
+    }
+    coverImage {
+      extraLarge
+    }
+  }
 }
+"""
 
-response = requests.get(
-    search_url,
-    params=params,
-    headers={"User-Agent": "InfinityAnimeBot/1.0"},
+response = requests.post(
+    "https://graphql.anilist.co",
+    json={
+        "query": query,
+        "variables": {
+            "search": ANIME_NAME
+        }
+    },
+    headers={
+        "User-Agent": "InfinityAnimeBot/1.0"
+    },
     timeout=30
 )
 
 response.raise_for_status()
 
 data = response.json()
-pages = data.get("query", {}).get("pages", {})
 
-if not pages:
-    raise Exception("No image found!")
+anime = data.get("data", {}).get("Media")
 
-# انتخاب بهترین نتیجه
-image_url = None
+if not anime:
+    raise Exception("Anime not found!")
 
-for page in pages.values():
-
-    title = page.get("title", "").lower()
-
-    if ANIME_NAME.lower() in title:
-        image_url = page["imageinfo"][0]["url"]
-        break
-
-# اگر نتیجه مناسب پیدا نشد، اولین نتیجه
-if not image_url:
-    page = next(iter(pages.values()))
-    image_url = page["imageinfo"][0]["url"]
+image_url = anime["coverImage"]["extraLarge"]
 
 # دانلود عکس
 image_response = requests.get(
     image_url,
-    headers={"User-Agent": "InfinityAnimeBot/1.0"},
+    headers={
+        "User-Agent": "InfinityAnimeBot/1.0"
+    },
     timeout=30
 )
 
@@ -89,4 +86,6 @@ telegram_response = requests.post(
     timeout=30
 )
 
-telegram
+telegram_response.raise_for_status()
+
+print(f"✅ {ANIME_NAME} image sent successfully!")
