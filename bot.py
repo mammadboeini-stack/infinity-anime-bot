@@ -55,9 +55,7 @@ def get_anime():
             ANILIST_URL,
             json={
                 "query": query,
-                "variables": {
-                    "page": page
-                }
+                "variables": {"page": page}
             },
             timeout=30
         )
@@ -203,12 +201,7 @@ def morning_post():
 
     title, question_fa, question_en = random.choice(TOPICS)
 
-    save_today(
-        anime,
-        question_fa,
-        question_en
-    )
-
+    save_today(anime, question_fa, question_en)
     save_used_id(anime["id"])
 
     caption = (
@@ -278,10 +271,7 @@ def evening_post():
         "📢 @InfinityAnimeIR"
     )
 
-    send_photo(
-        image_url,
-        caption
-    )
+    send_photo(image_url, caption)
 
     print("پست شب ارسال شد!")
 
@@ -295,4 +285,4 @@ elif POST_NUMBER == "evening":
 else:
     raise Exception(
         "POST_NUMBER نامعتبر است: " + POST_NUMBER
-        )
+    )
