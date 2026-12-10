@@ -10,29 +10,29 @@ ANILIST_URL = "https://graphql.anilist.co"
 
 
 # =========================
-# پیدا کردن یک انیمه
+# پیدا کردن انیمه
 # =========================
 def get_random_anime():
-    page_number = random.randint(1, 100)
+    page = random.randint(1, 100)
 
     query = """
     query ($page: Int) {
-      Page(page: $page, perPage: 1) {
-        media(
-          type: ANIME
-          isAdult: false
-          sort: POPULARITY_DESC
-        ) {
-          id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            extraLarge
-          }
+        Page(page: $page, perPage: 1) {
+            media(
+                type: ANIME
+                isAdult: false
+                sort: POPULARITY_DESC
+            ) {
+                id
+                title {
+                    romaji
+                    english
+                }
+                coverImage {
+                    extraLarge
+                }
+            }
         }
-      }
     }
     """
 
@@ -41,7 +41,7 @@ def get_random_anime():
         json={
             "query": query,
             "variables": {
-                "page": page_number
+                "page": page
             }
         },
         headers={
@@ -60,7 +60,7 @@ def get_random_anime():
     data = response.json()
 
     if "errors" in data:
-        raise Exception(f"AniList error: {data['errors']}")
+        raise Exception(str(data["errors"]))
 
     anime_list = data["data"]["Page"]["media"]
 
@@ -71,23 +71,9 @@ def get_random_anime():
 
 
 # =========================
-# ذخیره انیمه امروز
+# ذخیره اطلاعات انیمه
 # =========================
 def save_anime(anime):
     english = anime["title"].get("english") or ""
-
-    with open("today_anime.txt", "w", encoding="utf-8") as file:
-        file.write(str(anime["id"]) + "\n")
-        file.write(anime["title"]["romaji"] + "\n")
-        file.write(english + "\n")
-        file.write(anime["coverImage"]["extraLarge"])
-
-
-# =========================
-# خواندن انیمه امروز
-# =========================
-def load_anime():
-    if not os.path.exists("today_anime.txt"):
-        raise Exception("اطلاعات پست صبح پیدا نشد!")
 
     with open("today
