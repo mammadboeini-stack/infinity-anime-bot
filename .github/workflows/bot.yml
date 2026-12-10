@@ -6,7 +6,7 @@ on:
       post:
         description: "کدام پست اجرا شود؟"
         required: true
-        default: "morning"
+        default: morning
         type: choice
         options:
           - morning
@@ -15,7 +15,7 @@ on:
 
   schedule:
     - cron: "0 12 * * *"
-    - cron: "0 16:30 * * *"
+    - cron: "30 16 * * *"
     - cron: "0 20 * * *"
 
 permissions:
@@ -26,7 +26,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -52,7 +51,7 @@ jobs:
 
             if [ "$HOUR" = "12" ]; then
               echo "number=morning" >> "$GITHUB_OUTPUT"
-            elif [ "$HOUR" = "16" ]; then
+            elif [ "$HOUR" = "16" ] && [ "$MINUTE" = "30" ]; then
               echo "number=interactive" >> "$GITHUB_OUTPUT"
             else
               echo "number=evening" >> "$GITHUB_OUTPUT"
