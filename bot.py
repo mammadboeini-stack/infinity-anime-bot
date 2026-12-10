@@ -1,6 +1,7 @@
 import os
 import random
 import requests
+from datetime import datetime
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
@@ -19,13 +20,8 @@ ANIME_LIST = [
 ]
 
 POSTED_FILE = "posted_anime.txt"
-TYPE_FILE = "post_type.txt"
 
-
-# -------------------------
-# انتخاب انیمه بدون تکرار
-# -------------------------
-
+# انیمه‌های قبلی
 if os.path.exists(POSTED_FILE):
     with open(POSTED_FILE, "r", encoding="utf-8") as f:
         posted = [x.strip() for x in f if x.strip()]
@@ -34,44 +30,28 @@ else:
 
 available = [x for x in ANIME_LIST if x not in posted]
 
-if not available:
+if len(available) < 2:
     posted = []
     available = ANIME_LIST.copy()
 
-ANIME_NAME = random.choice(available)
+# دو انیمه متفاوت برای امروز
+selected = random.sample(available, 2)
 
+ANIME_NAME = selected[0]
 
-# -------------------------
-# انتخاب نوع پست
-# -------------------------
-
-post_types = [
+# موضوع روز
+topics = [
     "guess",
-    "introduce",
     "character",
     "facts",
-    "battle",
-    "recommend"
+    "recommend",
+    "battle"
 ]
 
-if os.path.exists(TYPE_FILE):
-    with open(TYPE_FILE, "r", encoding="utf-8") as f:
-        old_type = f.read().strip()
-else:
-    old_type = ""
+day_number = datetime.utcnow().timetuple().tm_yday
+topic = topics[day_number % len(topics)]
 
-available_types = [x for x in post_types if x != old_type]
-
-POST_TYPE = random.choice(available_types)
-
-with open(TYPE_FILE, "w", encoding="utf-8") as f:
-    f.write(POST_TYPE)
-
-
-# -------------------------
 # گرفتن اطلاعات انیمه
-# -------------------------
-
 query = """
 query ($search: String) {
   Media(search: $search, type: ANIME) {
@@ -79,7 +59,6 @@ query ($search: String) {
       romaji
       english
     }
-    description(asHtml: false)
     coverImage {
       extraLarge
     }
@@ -96,168 +75,174 @@ query ($search: String) {
 }
 """
 
-response = requests.post(
-    "https://graphql.anilist.co",
-    json={
-        "query": query,
-        "variables": {
-            "search": ANIME_NAME
-        }
-    },
-    headers={
-        "User-Agent": "InfinityAnimeBot/1.0"
-    },
-    timeout=30
-)
+def get_anime(anime_name):
+    response = requests.post(
+        "https://graphql.anilist.co",
+        json={
+            "query": query,
+            "variables": {"search": anime_name}
+        },
+        headers={
+            "User-Agent": "InfinityAnimeBot/1.0"
+        },
+        timeout=30
+    )
 
-response.raise_for_status()
+    response.raise_for_status()
 
-data = response.json()
-anime = data.get("data", {}).get("Media")
+    data = response.json()
+    anime = data.get("data", {}).get("Media")
 
-if not anime:
-    raise Exception("Anime not found!")
+    if not anime:
+        raise Exception(f"Anime not found: {anime_name}")
 
-image_url = anime["coverImage"]["extraLarge"]
-
-english_name = anime["title"]["english"] or anime["title"]["romaji"]
-
-character = "Unknown"
-
-if anime.get("characters", {}).get("edges"):
-    character = anime["characters"]["edges"][0]["node"]["name"]["full"]
+    return anime
 
 
-# -------------------------
-# ساخت متن پست
-# -------------------------
+def send_post(anime_name, number):
+    anime = get_anime(anime_name)
 
-if POST_TYPE == "guess":
+    image_url = anime["coverImage"]["extraLarge"]
 
-    caption = f"""🎭🔥 GUESS THE ANIME!
+    anime_title = (
+        anime["title"]["english"]
+        or anime["title"]["romaji"]
+    )
 
-👀 حدس بزن این انیمه چیه؟
+    character = "نامشخص"
 
-🇮🇷 اسم انیمه رو در دیدگاه‌ها بنویس!
+    if anime.get("characters", {}).get("edges"):
+        character = anime["characters"]["edges"][0]["node"]["name"]["full"]
 
-🇬🇧 Can you guess this anime?
-Write your answer in the comments!
+    if topic == "guess":
+
+        if number == 1:
+            caption = f"""🎭🔥 حدس بزن انیمه چیه!
+
+🇮🇷 فارسی:
+👀 به عکس نگاه کن و اسم انیمه رو حدس بزن!
+💬 جوابت رو در دیدگاه‌ها بنویس.
+
+🇬🇧 English:
+👀 Look at the picture and guess the anime!
+💬 Write your answer in the comments.
+
+⚔️ Infinity Anime ⚔️"""
+        else:
+            caption = f"""🎭🔥 چالش دوم امروز!
+
+🇮🇷 فارسی:
+این یکی رو هم می‌تونی حدس بزنی؟ 😎
+💬 جواب رو در دیدگاه‌ها بنویس.
+
+🇬🇧 English:
+Can you guess this one too? 😎
+💬 Write your answer in the comments.
 
 ⚔️ Infinity Anime ⚔️"""
 
+    elif topic == "character":
 
-elif POST_TYPE == "introduce":
+        caption = f"""⚔️ معرفی شخصیت
 
-    caption = f"""⭐ معرفی انیمه
-
-🎬 {english_name}
-
-🔥 یکی از انیمه‌های جذاب برای تماشا!
-
-👀 اگر این انیمه رو دیدی، نظرت رو بگو.
-
-⚔️ Infinity Anime ⚔️"""
-
-
-elif POST_TYPE == "character":
-
-    caption = f"""⚔️ شخصیت انیمه
-
-🎬 انیمه: {english_name}
-
+🇮🇷 فارسی:
+🎬 انیمه: {anime_title}
 👤 شخصیت: {character}
+⭐ این شخصیت رو می‌شناسی؟
 
-🔥 این شخصیت رو می‌شناسی؟
-
-نظرت درباره این شخصیت چیه؟ 👀
-
-⚔️ Infinity Anime ⚔️"""
-
-
-elif POST_TYPE == "facts":
-
-    caption = f"""🧠🔥 اطلاعات جالب
-
-🎬 انیمه: {english_name}
-
-⭐ امروز نوبت این انیمه است!
-
-👀 چندتا اطلاعات جالب درباره این انیمه می‌دونستی؟
-
-نظرت رو بنویس 👇
+🇬🇧 English:
+🎬 Anime: {anime_title}
+👤 Character: {character}
+⭐ Do you know this character?
 
 ⚔️ Infinity Anime ⚔️"""
 
+    elif topic == "facts":
 
-elif POST_TYPE == "battle":
+        caption = f"""🧠🔥 اطلاعات جالب
 
-    caption = f"""🔥⚔️ BATTLE TIME!
+🇮🇷 فارسی:
+🎬 انیمه: {anime_title}
+👀 درباره این انیمه چی می‌دونی؟
+💬 نظرت رو بنویس!
 
-🎬 انیمه: {english_name}
-
-👀 به نظرت قوی‌ترین شخصیت این انیمه کیه؟
-
-💥 اسم شخصیت موردنظرت رو بنویس!
-
-⚔️ Infinity Anime ⚔️"""
-
-
-else:
-
-    caption = f"""🌟 پیشنهاد امروز
-
-🎬 {english_name}
-
-🔥 اگر دنبال یک انیمه جذاب هستی، این یکی رو هم امتحان کن!
-
-⭐ بهش از ۱۰ چند میدی؟
+🇬🇧 English:
+🎬 Anime: {anime_title}
+👀 What do you know about this anime?
+💬 Tell us your opinion!
 
 ⚔️ Infinity Anime ⚔️"""
 
+    elif topic == "recommend":
 
-# -------------------------
-# دانلود عکس
-# -------------------------
+        caption = f"""🌟 پیشنهاد امروز
 
-image_response = requests.get(
-    image_url,
-    headers={
-        "User-Agent": "InfinityAnimeBot/1.0"
-    },
-    timeout=30
-)
+🇮🇷 فارسی:
+🎬 {anime_title}
+🔥 اگر دنبال یک انیمه جذاب هستی، این یکی رو امتحان کن!
+⭐ از ۱۰ چه امتیازی میدی؟
 
-image_response.raise_for_status()
+🇬🇧 English:
+🎬 {anime_title}
+🔥 Looking for a great anime? Give this one a try!
+⭐ What rating would you give it out of 10?
+
+⚔️ Infinity Anime ⚔️"""
+
+    else:
+
+        caption = f"""🔥⚔️ نبرد!
+
+🇮🇷 فارسی:
+🎬 انیمه: {anime_title}
+💥 به نظرت قوی‌ترین شخصیت این انیمه کیه؟
+👊 اسمت رو در دیدگاه‌ها بنویس!
+
+🇬🇧 English:
+🎬 Anime: {anime_title}
+💥 Who do you think is the strongest character?
+👊 Write your answer in the comments!
+
+⚔️ Infinity Anime ⚔️"""
+
+    # دانلود عکس
+    image = requests.get(
+        image_url,
+        headers={
+            "User-Agent": "InfinityAnimeBot/1.0"
+        },
+        timeout=30
+    )
+
+    image.raise_for_status()
+
+    # ارسال
+    telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
+
+    result = requests.post(
+        telegram_url,
+        data={
+            "chat_id": CHANNEL,
+            "caption": caption
+        },
+        files={
+            "photo": ("anime.jpg", image.content)
+        },
+        timeout=30
+    )
+
+    result.raise_for_status()
+
+    print(f"✅ Post {number} sent: {anime_name}")
 
 
-# -------------------------
-# ارسال به تلگرام
-# -------------------------
+# ارسال دو پست
+send_post(selected[0], 1)
+send_post(selected[1], 2)
 
-telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
-
-telegram_response = requests.post(
-    telegram_url,
-    data={
-        "chat_id": CHANNEL,
-        "caption": caption
-    },
-    files={
-        "photo": ("anime.jpg", image_response.content)
-    },
-    timeout=30
-)
-
-telegram_response.raise_for_status()
-
-
-# -------------------------
-# ذخیره انیمه ارسال‌شده
-# -------------------------
-
+# ذخیره انیمه‌ها
 with open(POSTED_FILE, "a", encoding="utf-8") as f:
-    f.write(ANIME_NAME + "\n")
+    f.write(selected[0] + "\n")
+    f.write(selected[1] + "\n")
 
-print(f"✅ Post sent!")
-print(f"🎬 Anime: {ANIME_NAME}")
-print(f"📝 Type: {POST_TYPE}")
+print("🎉 Two posts completed!")
