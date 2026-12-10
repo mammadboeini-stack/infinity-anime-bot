@@ -12,13 +12,55 @@ anime_list = [
     "Demon Slayer",
     "Attack on Titan",
     "Jujutsu Kaisen",
-    "My Hero Academia",
     "Death Note",
     "Dragon Ball",
     "Solo Leveling"
 ]
 
-ANIME_NAME = random.choice(anime_list)
+random.shuffle(anime_list)
+
+image_url = None
+anime_name = None
+
+# پیدا کردن یک انیمه که عکس داشته باشد
+for name in anime_list:
+
+    try:
+        response = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": name,
+                "gsrnamespace": 6,
+                "gsrlimit": 1,
+                "prop": "imageinfo",
+                "iiprop": "url",
+                "format": "json"
+            },
+            headers={
+                "User-Agent": "InfinityAnimeBot/1.0"
+            },
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+        pages = data.get("query", {}).get("pages", {})
+
+        if pages:
+            page = next(iter(pages.values()))
+            image_url = page["imageinfo"][0]["url"]
+            anime_name = name
+            break
+
+    except Exception as e:
+        print(f"Could not find {name}: {e}")
+
+if not image_url:
+    raise Exception("No anime image was found!")
+
 
 caption = f"""🎭🔥 GUESS THE ANIME!
 
@@ -34,51 +76,23 @@ No cheating! 😎
 
 ⚔️ Infinity Anime ⚔️"""
 
-# پیدا کردن عکس
-search_url = "https://commons.wikimedia.org/w/api.php"
-
-params = {
-    "action": "query",
-    "generator": "search",
-    "gsrsearch": ANIME_NAME,
-    "gsrnamespace": 6,
-    "gsrlimit": 1,
-    "prop": "imageinfo",
-    "iiprop": "url",
-    "format": "json"
-}
-
-response = requests.get(
-    search_url,
-    params=params,
-    headers={"User-Agent": "InfinityAnimeBot/1.0"},
-    timeout=30
-)
-
-response.raise_for_status()
-
-data = response.json()
-pages = data.get("query", {}).get("pages", {})
-
-if not pages:
-    raise Exception("No image found!")
-
-page = next(iter(pages.values()))
-image_url = page["imageinfo"][0]["url"]
 
 # دانلود عکس
 image_response = requests.get(
     image_url,
-    headers={"User-Agent": "InfinityAnimeBot/1.0"},
+    headers={
+        "User-Agent": "InfinityAnimeBot/1.0"
+    },
     timeout=30
 )
 
 image_response.raise_for_status()
 
+
 # ارسال به تلگرام
 telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
 
-response = requests.post(
+telegram_response = requests.post(
     telegram_url,
     data={
         "chat_id": CHANNEL,
@@ -90,6 +104,6 @@ response = requests.post(
     timeout=30
 )
 
-response.raise_for_status()
+telegram_response.raise_for_status()
 
-print(f"Posted: {ANIME_NAME}")
+print(f"✅ Posted successfully: {anime_name}")
