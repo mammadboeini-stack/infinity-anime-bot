@@ -10,10 +10,12 @@ on:
         type: choice
         options:
           - morning
+          - interactive
           - evening
 
   schedule:
     - cron: "0 12 * * *"
+    - cron: "0 16:30 * * *"
     - cron: "0 20 * * *"
 
 permissions:
@@ -46,9 +48,12 @@ jobs:
             echo "number=${{ inputs.post }}" >> "$GITHUB_OUTPUT"
           else
             HOUR=$(date -u +"%H")
+            MINUTE=$(date -u +"%M")
 
             if [ "$HOUR" = "12" ]; then
               echo "number=morning" >> "$GITHUB_OUTPUT"
+            elif [ "$HOUR" = "16" ]; then
+              echo "number=interactive" >> "$GITHUB_OUTPUT"
             else
               echo "number=evening" >> "$GITHUB_OUTPUT"
             fi
@@ -61,7 +66,7 @@ jobs:
         run: python bot.py
 
       - name: Save bot data
-        if: steps.post.outputs.number == 'morning'
+        if: steps.post.outputs.number == 'morning' || steps.post.outputs.number == 'interactive'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
