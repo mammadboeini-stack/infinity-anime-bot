@@ -27,7 +27,7 @@ def save_used_id(anime_id):
 def get_anime():
     used_ids = get_used_ids()
 
-    for _ in range(20):
+    for _ in range(30):
         page = random.randint(1, 100)
 
         query = """
@@ -55,9 +55,7 @@ def get_anime():
             ANILIST_URL,
             json={
                 "query": query,
-                "variables": {
-                    "page": page
-                }
+                "variables": {"page": page}
             },
             timeout=30
         )
@@ -94,7 +92,7 @@ def save_today(anime, question_fa, question_en):
 
 def load_today():
     if not os.path.exists(DATA_FILE):
-        raise Exception("اطلاعات پست صبح پیدا نشد!")
+        raise Exception("اطلاعات چالش امروز پیدا نشد!")
 
     with open(DATA_FILE, "r", encoding="utf-8") as file:
         lines = file.read().splitlines()
@@ -126,20 +124,18 @@ def send_photo(image_url, caption):
     response.raise_for_status()
 
 
-def send_poll():
+def send_poll(question, options):
     url = f"https://api.telegram.org/bot{TOKEN}/sendPoll"
 
     response = requests.post(
         url,
         data={
             "chat_id": CHANNEL,
-            "question": "🔥 نظرت درباره این انیمه چیه؟ / What do you think about this anime?",
-            "options": (
-                '["😍 عالیه! / Amazing!",'
-                '"🔥 خوبه / Good",'
-                '"🙂 معمولیه / Average",'
-                '"❌ دوست ندارم / I don\'t like it"]'
-            ),
+            "question": question,
+            "options": "[" + ",".join(
+                '"' + option.replace('"', '\\"') + '"'
+                for option in options
+            ) + "]",
             "is_anonymous": "true"
         },
         timeout=30
@@ -164,7 +160,7 @@ TOPICS = [
     (
         "🔥 امتیاز انیمه",
         "🔥 از ۱۰ به این انیمه چه امتیازی میدی؟",
-        "🔥 What rating would you give this anime out of 10?"
+        "🔥 What rating would you give this anime?"
     ),
     (
         "⚔️ مبارزه",
@@ -190,16 +186,6 @@ TOPICS = [
         "🌌 دنیای انیمه",
         "🌌 اگر می‌توانستی وارد دنیای این انیمه بشی، می‌رفتی؟",
         "🌌 If you could enter this anime's world, would you?"
-    ),
-    (
-        "❤️ ارزش دیدن",
-        "❤️ به نظرت این انیمه ارزش دیدن داره؟",
-        "❤️ Is this anime worth watching?"
-    ),
-    (
-        "🎨 انیمیشن",
-        "🎨 کیفیت انیمیشن این اثر رو چطور می‌بینی؟",
-        "🎨 What do you think about the animation quality?"
     )
 ]
 
@@ -209,88 +195,92 @@ def morning_post():
 
     title, question_fa, question_en = random.choice(TOPICS)
 
-    save_today(
-        anime,
-        question_fa,
-        question_en
-    )
-
+    save_today(anime, question_fa, question_en)
     save_used_id(anime["id"])
 
     caption = (
         f"{title} 🔥\n\n"
         "🇮🇷 فارسی\n"
         f"{question_fa}\n\n"
-        "💬 نظرت رو کامنت کن!\n"
-        "❤️ اگر خوشت اومد، پست رو لایک کن.\n\n"
+        "💬 نظرت رو کامنت کن!\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "🇬🇧 English\n"
         f"{question_en}\n\n"
-        "💬 Tell us your opinion!\n"
-        "❤️ Like the post if you enjoyed it.\n\n"
+        "💬 Tell us your opinion!\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "⚔️✨ Infinity Anime ✨⚔️\n"
         "📢 @InfinityAnimeIR"
     )
 
-    send_photo(
-        anime["coverImage"]["extraLarge"],
-        caption
+    send_photo(anime["coverImage"]["extraLarge"], caption)
+
+
+def interactive_post():
+    anime = get_anime()
+
+    english = anime["title"].get("english") or anime["title"]["romaji"]
+
+    caption = (
+        "🔥⚔️ انتخاب سخت امروز! ⚔️🔥\n\n"
+        "🇮🇷 اگر این انیمه رو دیده‌ای، نظرت رو بگو!\n\n"
+        f"🎬 {anime['title']['romaji']}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "🇬🇧 If you've watched this anime, tell us what you think!\n\n"
+        f"🎬 {english}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "⚔️✨ Infinity Anime ✨⚔️\n"
+        "📢 @InfinityAnimeIR"
     )
 
-    print("پست صبح ارسال شد!")
+    send_photo(anime["coverImage"]["extraLarge"], caption)
 
-    send_poll()
-
-    print("نظرسنجی ارسال شد!")
+    send_poll(
+        "🔥 این انیمه چطوره؟ / What do you think?",
+        [
+            "😍 عالیه! / Amazing!",
+            "🔥 خوبه / Good",
+            "🙂 معمولیه / Average",
+            "❌ دوست ندارم / Don't like it"
+        ]
+    )
 
 
 def evening_post():
     lines = load_today()
 
     romaji = lines[1]
-    english = lines[2]
-
-    if not english:
-        english = romaji
-
+    english = lines[2] or romaji
     image_url = lines[3]
     question_fa = lines[4]
     question_en = lines[5]
 
     caption = (
-        "🎯🔥 جواب پست امروز! 🔥🎯\n\n"
+        "🎯🔥 جواب چالش امروز! 🔥🎯\n\n"
         "🇮🇷 فارسی\n"
-        f"❓ سؤال:\n{question_fa}\n\n"
+        f"❓ {question_fa}\n\n"
         f"✅ جواب: {romaji}\n\n"
-        "😎 درست حدس زدی؟\n"
-        "❤️ نظرت رو بنویس!\n\n"
+        "😎 درست حدس زدی؟\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "🇬🇧 English\n"
-        f"❓ Question:\n{question_en}\n\n"
+        f"❓ {question_en}\n\n"
         f"✅ Answer: {english}\n\n"
-        "😎 Did you guess correctly?\n"
-        "❤️ Tell us your opinion!\n\n"
+        "😎 Did you guess correctly?\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "⚔️✨ Infinity Anime ✨⚔️\n"
         "📢 @InfinityAnimeIR"
     )
 
-    send_photo(
-        image_url,
-        caption
-    )
-
-    print("پست شب ارسال شد!")
+    send_photo(image_url, caption)
 
 
 if POST_NUMBER == "morning":
     morning_post()
 
+elif POST_NUMBER == "interactive":
+    interactive_post()
+
 elif POST_NUMBER == "evening":
     evening_post()
 
 else:
-    raise Exception(
-        "POST_NUMBER نامعتبر است: " + POST_NUMBER
-        )
+    raise Exception("POST_NUMBER نامعتبر است: " + POST_NUMBER)
