@@ -8,71 +8,93 @@ POST_NUMBER = os.environ.get("POST_NUMBER", "morning")
 
 ANILIST_URL = "https://graphql.anilist.co"
 DATA_FILE = "today_anime.txt"
+HISTORY_FILE = "posted_anime.txt"
+
+
+def get_used_ids():
+    if not os.path.exists(HISTORY_FILE):
+        return set()
+
+    with open(HISTORY_FILE, "r", encoding="utf-8") as file:
+        return set(file.read().splitlines())
+
+
+def save_used_id(anime_id):
+    with open(HISTORY_FILE, "a", encoding="utf-8") as file:
+        file.write(str(anime_id) + "\n")
 
 
 def get_anime():
-    page = random.randint(1, 100)
+    used_ids = get_used_ids()
 
-    query = """
-    query ($page: Int) {
-      Page(page: $page, perPage: 1) {
-        media(
-          type: ANIME
-          isAdult: false
-          sort: POPULARITY_DESC
-        ) {
-          id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            extraLarge
+    for _ in range(20):
+        page = random.randint(1, 100)
+
+        query = """
+        query ($page: Int) {
+          Page(page: $page, perPage: 1) {
+            media(
+              type: ANIME
+              isAdult: false
+              sort: POPULARITY_DESC
+            ) {
+              id
+              title {
+                romaji
+                english
+              }
+              coverImage {
+                extraLarge
+              }
+            }
           }
         }
-      }
-    }
-    """
+        """
 
-    response = requests.post(
-        ANILIST_URL,
-        json={
-            "query": query,
-            "variables": {
-                "page": page
-            }
-        },
-        timeout=30
-    )
+        response = requests.post(
+            ANILIST_URL,
+            json={
+                "query": query,
+                "variables": {
+                    "page": page
+                }
+            },
+            timeout=30
+        )
 
-    response.raise_for_status()
+        response.raise_for_status()
 
-    data = response.json()
+        data = response.json()
 
-    if "errors" in data:
-        raise Exception(str(data["errors"]))
+        if "errors" in data:
+            continue
 
-    anime_list = data["data"]["Page"]["media"]
+        anime_list = data["data"]["Page"]["media"]
 
-    if not anime_list:
-        raise Exception("انیمه پیدا نشد!")
+        if not anime_list:
+            continue
 
-    return anime_list[0]
+        anime = anime_list[0]
+
+        if str(anime["id"]) not in used_ids:
+            return anime
+
+    raise Exception("انیمه جدید پیدا نشد!")
 
 
-def save_anime(anime, topic_fa, topic_en):
+def save_today(anime, question_fa, question_en):
     with open(DATA_FILE, "w", encoding="utf-8") as file:
         file.write(str(anime["id"]) + "\n")
         file.write(anime["title"]["romaji"] + "\n")
         file.write((anime["title"].get("english") or "") + "\n")
         file.write(anime["coverImage"]["extraLarge"] + "\n")
-        file.write(topic_fa + "\n")
-        file.write(topic_en + "\n")
+        file.write(question_fa + "\n")
+        file.write(question_en + "\n")
 
 
-def load_anime():
+def load_today():
     if not os.path.exists(DATA_FILE):
-        raise Exception("اطلاعات پست اول پیدا نشد!")
+        raise Exception("اطلاعات پست صبح پیدا نشد!")
 
     with open(DATA_FILE, "r", encoding="utf-8") as file:
         lines = file.read().splitlines()
@@ -104,6 +126,24 @@ def send_photo(image_url, caption):
     response.raise_for_status()
 
 
+def send_poll(question, options):
+    url = f"https://api.telegram.org/bot{TOKEN}/sendPoll"
+
+    response = requests.post(
+        url,
+        data={
+            "chat_id": CHANNEL,
+            "question": question,
+            "options": str(options).replace("'", '"'),
+            "is_anonymous": "true"
+        },
+        timeout=30
+    )
+
+    if not response.ok:
+        print("نظرسنجی ارسال نشد:", response.text)
+
+
 TOPICS = [
     (
         "🧩 حدس انیمه",
@@ -116,39 +156,24 @@ TOPICS = [
         "👤 Which anime is this character from?"
     ),
     (
-        "⚔️ شخصیت قدرتمند",
-        "⚔️ به نظرت شخصیت‌های این انیمه قدرتمندن؟",
-        "⚔️ Do you think the characters in this anime are powerful?"
-    ),
-    (
         "🔥 امتیاز انیمه",
         "🔥 از ۱۰ به این انیمه چه امتیازی میدی؟",
         "🔥 What rating would you give this anime out of 10?"
     ),
     (
-        "😂 شخصیت بامزه",
-        "😂 به نظرت این انیمه شخصیت بامزه‌ای داره؟",
-        "😂 Do you think this anime has funny characters?"
-    ),
-    (
-        "🧠 شخصیت باهوش",
-        "🧠 به نظرت شخصیت اصلی این انیمه باهوشه؟",
-        "🧠 Do you think the main character is smart?"
-    ),
-    (
         "⚔️ مبارزه",
         "⚔️ به نظرت مبارزه‌های این انیمه جذابه؟",
-        "⚔️ Do you think the fights in this anime are exciting?"
+        "⚔️ Do you think the fights are exciting?"
     ),
     (
         "📖 داستان",
         "📖 به نظرت داستان این انیمه جذابه؟",
-        "📖 Do you think the story of this anime is interesting?"
+        "📖 Do you think the story is interesting?"
     ),
     (
-        "🎨 انیمیشن",
-        "🎨 کیفیت انیمیشن این اثر رو چطور می‌بینی؟",
-        "🎨 What do you think about the animation quality?"
+        "👑 بهترین شخصیت",
+        "👑 به نظرت بهترین شخصیت این انیمه کیه؟",
+        "👑 Who is the best character in this anime?"
     ),
     (
         "😈 قهرمان یا شرور",
@@ -161,24 +186,14 @@ TOPICS = [
         "🌌 If you could enter this anime's world, would you?"
     ),
     (
-        "❤️ محبوبیت",
+        "❤️ ارزش دیدن",
         "❤️ به نظرت این انیمه ارزش دیدن داره؟",
-        "❤️ Do you think this anime is worth watching?"
+        "❤️ Is this anime worth watching?"
     ),
     (
-        "👑 بهترین شخصیت",
-        "👑 به نظرت بهترین شخصیت این انیمه کیه؟",
-        "👑 Who do you think is the best character?"
-    ),
-    (
-        "🔥 قدرت",
-        "🔥 اگر قدرت یکی از شخصیت‌های این انیمه رو داشتی، کدوم رو انتخاب می‌کردی؟",
-        "🔥 If you could have one character's power, which would you choose?"
-    ),
-    (
-        "🎬 پیشنهاد",
-        "🎬 این انیمه رو به یک دوست پیشنهاد می‌کنی؟",
-        "🎬 Would you recommend this anime to a friend?"
+        "🎨 انیمیشن",
+        "🎨 کیفیت انیمیشن این اثر رو چطور می‌بینی؟",
+        "🎨 What do you think about the animation quality?"
     )
 ]
 
@@ -186,16 +201,18 @@ TOPICS = [
 def morning_post():
     anime = get_anime()
 
-    topic_title, question_fa, question_en = random.choice(TOPICS)
+    title, question_fa, question_en = random.choice(TOPICS)
 
-    save_anime(
+    save_today(
         anime,
         question_fa,
         question_en
     )
 
+    save_used_id(anime["id"])
+
     caption = (
-        f"{topic_title} 🔥\n\n"
+        f"{title} 🔥\n\n"
         "🇮🇷 فارسی\n"
         f"{question_fa}\n\n"
         "💬 نظرت رو کامنت کن!\n"
@@ -203,7 +220,7 @@ def morning_post():
         "━━━━━━━━━━━━━━\n\n"
         "🇬🇧 English\n"
         f"{question_en}\n\n"
-        "💬 Tell us your opinion in the comments!\n"
+        "💬 Tell us your opinion!\n"
         "❤️ Like the post if you enjoyed it.\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "⚔️✨ Infinity Anime ✨⚔️\n"
@@ -215,11 +232,23 @@ def morning_post():
         caption
     )
 
-    print("پست اول با موفقیت ارسال شد!")
+    print("پست صبح ارسال شد!")
+
+    send_poll(
+        "🔥 نظرت درباره این انیمه چیه؟",
+        [
+            "😍 عالیه!",
+            "🔥 خوبه",
+            "🙂 معمولیه",
+            "❌ دوست ندارم"
+        ]
+    )
+
+    print("نظرسنجی ارسال شد!")
 
 
 def evening_post():
-    lines = load_anime()
+    lines = load_today()
 
     romaji = lines[1]
     english = lines[2]
@@ -237,7 +266,7 @@ def evening_post():
         f"❓ سؤال:\n{question_fa}\n\n"
         f"✅ جواب: {romaji}\n\n"
         "😎 درست حدس زدی؟\n"
-        "❤️ نظرت رو برامون بنویس!\n\n"
+        "❤️ نظرت رو بنویس!\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "🇬🇧 English\n"
         f"❓ Question:\n{question_en}\n\n"
@@ -254,7 +283,7 @@ def evening_post():
         caption
     )
 
-    print("پست دوم با موفقیت ارسال شد!")
+    print("پست شب ارسال شد!")
 
 
 if POST_NUMBER == "morning":
@@ -266,4 +295,4 @@ elif POST_NUMBER == "evening":
 else:
     raise Exception(
         "POST_NUMBER نامعتبر است: " + POST_NUMBER
-)
+        )
