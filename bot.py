@@ -6,15 +6,7 @@ TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
 anime_list = [
-    "One Piece",
-    "Naruto",
-    "Bleach",
-    "Demon Slayer",
-    "Attack on Titan",
-    "Jujutsu Kaisen",
-    "Death Note",
-    "Dragon Ball",
-    "Solo Leveling"
+    ANIME_NAME = "Naruto"
 ]
 
 random.shuffle(anime_list)
