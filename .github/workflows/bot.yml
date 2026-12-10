@@ -2,6 +2,15 @@ name: Infinity Anime Bot
 
 on:
   workflow_dispatch:
+    inputs:
+      post:
+        description: "کدام پست اجرا شود؟"
+        required: true
+        default: "morning"
+        type: choice
+        options:
+          - morning
+          - evening
 
   schedule:
     - cron: "0 12 * * *"
@@ -30,13 +39,18 @@ jobs:
 
       - name: Determine post
         id: post
+        shell: bash
         run: |
-          HOUR=$(date -u +"%H")
-
-          if [ "$HOUR" = "12" ]; then
-            echo "number=1" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "number=${{ inputs.post }}" >> "$GITHUB_OUTPUT"
           else
-            echo "number=2" >> "$GITHUB_OUTPUT"
+            HOUR=$(date -u +"%H")
+
+            if [ "$HOUR" = "12" ]; then
+              echo "number=morning" >> "$GITHUB_OUTPUT"
+            else
+              echo "number=evening" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Run bot
@@ -46,7 +60,7 @@ jobs:
         run: python bot.py
 
       - name: Save today's anime
-        if: steps.post.outputs.number == '1'
+        if: steps.post.outputs.number == 'morning'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
