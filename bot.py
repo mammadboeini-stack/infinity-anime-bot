@@ -5,7 +5,7 @@ import requests
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
-anime_list = [
+ANIME_LIST = [
     "One Piece",
     "Naruto",
     "Bleach",
@@ -18,8 +18,34 @@ anime_list = [
     "My Hero Academia"
 ]
 
-ANIME_NAME = random.choice(anime_list)
+POSTED_FILE = "posted_anime.txt"
 
+# خواندن لیست انیمه‌های قبلی
+if os.path.exists(POSTED_FILE):
+    with open(POSTED_FILE, "r", encoding="utf-8") as f:
+        posted_anime = [line.strip() for line in f if line.strip()]
+else:
+    posted_anime = []
+
+# انتخاب انیمه‌ای که قبلاً ارسال نشده
+available_anime = [
+    anime for anime in ANIME_LIST
+    if anime not in posted_anime
+]
+
+# اگر همه ارسال شده‌اند، دوباره از اول شروع کن
+if not available_anime:
+    posted_anime = []
+    available_anime = ANIME_LIST.copy()
+
+    with open(POSTED_FILE, "w", encoding="utf-8") as f:
+        pass
+
+ANIME_NAME = random.choice(available_anime)
+
+print(f"🎬 Selected: {ANIME_NAME}")
+
+# کپشن
 caption = f"""🎭🔥 GUESS THE ANIME!
 
 🇮🇷 فارسی:
@@ -34,8 +60,7 @@ No cheating! 😎
 
 ⚔️ Infinity Anime ⚔️"""
 
-
-# پیدا کردن عکس انیمه از AniList
+# جستجوی انیمه در AniList
 query = """
 query ($search: String) {
   Media(search: $search, type: ANIME) {
@@ -67,14 +92,12 @@ response = requests.post(
 response.raise_for_status()
 
 data = response.json()
-
 anime = data.get("data", {}).get("Media")
 
 if not anime:
     raise Exception("Anime not found!")
 
 image_url = anime["coverImage"]["extraLarge"]
-
 
 # دانلود عکس
 image_response = requests.get(
@@ -86,7 +109,6 @@ image_response = requests.get(
 )
 
 image_response.raise_for_status()
-
 
 # ارسال به تلگرام
 telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
@@ -105,4 +127,8 @@ telegram_response = requests.post(
 
 telegram_response.raise_for_status()
 
-print(f"✅ Posted: {ANIME_NAME}")
+# ذخیره اسم انیمه برای جلوگیری از تکرار
+with open(POSTED_FILE, "a", encoding="utf-8") as f:
+    f.write(ANIME_NAME + "\n")
+
+print(f"✅ {ANIME_NAME} posted successfully!")
