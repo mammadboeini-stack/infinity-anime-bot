@@ -27,7 +27,7 @@ jobs:
       - name: Install requests
         run: pip install requests
 
-      - name: Find post number
+      - name: Determine post
         id: post
         run: |
           HOUR=$(date -u +"%H")
@@ -44,10 +44,10 @@ jobs:
           POST_NUMBER: ${{ steps.post.outputs.number }}
         run: python bot.py
 
-      - name: Save posted anime
+      - name: Save today's anime
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add posted_anime.txt
-          git diff --cached --quiet || git commit -m "Save posted anime"
+          git add today_anime.txt
+          git diff --cached --quiet || git commit -m "Save today's anime"
           git push
