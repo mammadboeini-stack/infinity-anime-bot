@@ -1,10 +1,24 @@
 import os
+import random
 import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
-ANIME_NAME = "Naruto"
+anime_list = [
+    "One Piece",
+    "Naruto",
+    "Bleach",
+    "Demon Slayer",
+    "Attack on Titan",
+    "Jujutsu Kaisen",
+    "Death Note",
+    "Dragon Ball",
+    "Solo Leveling",
+    "My Hero Academia"
+]
+
+ANIME_NAME = random.choice(anime_list)
 
 caption = f"""🎭🔥 GUESS THE ANIME!
 
@@ -20,7 +34,8 @@ No cheating! 😎
 
 ⚔️ Infinity Anime ⚔️"""
 
-# پیدا کردن انیمه و عکس
+
+# پیدا کردن عکس انیمه از AniList
 query = """
 query ($search: String) {
   Media(search: $search, type: ANIME) {
@@ -60,6 +75,7 @@ if not anime:
 
 image_url = anime["coverImage"]["extraLarge"]
 
+
 # دانلود عکس
 image_response = requests.get(
     image_url,
@@ -70,6 +86,7 @@ image_response = requests.get(
 )
 
 image_response.raise_for_status()
+
 
 # ارسال به تلگرام
 telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
@@ -88,4 +105,4 @@ telegram_response = requests.post(
 
 telegram_response.raise_for_status()
 
-print(f"✅ {ANIME_NAME} image sent successfully!")
+print(f"✅ Posted: {ANIME_NAME}")
