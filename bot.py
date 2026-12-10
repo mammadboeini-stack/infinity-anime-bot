@@ -10,41 +10,12 @@ ANILIST_URL = "https://graphql.anilist.co"
 DATA_FILE = "today_anime.txt"
 
 
-TOPICS = [
-    "guess_anime",
-    "guess_character",
-    "anime_power",
-    "best_character",
-    "guess_from_clue",
-    "hero_or_villain",
-    "anime_world",
-    "main_character",
-    "strongest_character",
-    "most_popular",
-    "funny_character",
-    "smart_character",
-    "best_fight",
-    "best_friend",
-    "best_story",
-    "best_animation",
-    "anime_genre",
-    "guess_from_emoji",
-    "old_or_new",
-    "anime_fact",
-    "character_role",
-    "anime_mystery",
-    "favorite_character",
-    "anime_challenge",
-    "guess_the_name",
-    "anime_trivia",
-    "who_is_this",
-    "anime_choice",
-    "hidden_clue",
-    "daily_anime"
-]
-
+# =====================================
+# پیدا کردن انیمه از AniList
+# =====================================
 
 def get_random_anime():
+
     page = random.randint(1, 100)
 
     query = """
@@ -56,14 +27,15 @@ def get_random_anime():
                 sort: POPULARITY_DESC
             ) {
                 id
+
                 title {
                     romaji
                     english
                 }
+
                 coverImage {
                     extraLarge
                 }
-                genres
             }
         }
     }
@@ -95,31 +67,49 @@ def get_random_anime():
     anime_list = data["data"]["Page"]["media"]
 
     if not anime_list:
-        raise Exception("No anime found!")
+        raise Exception("هیچ انیمه‌ای پیدا نشد!")
 
     return anime_list[0]
 
 
+# =====================================
+# ذخیره اطلاعات انیمه امروز
+# =====================================
+
 def save_today(anime, topic):
+
     english = anime["title"].get("english") or ""
+    romaji = anime["title"]["romaji"]
+    image = anime["coverImage"]["extraLarge"]
 
     with open(DATA_FILE, "w", encoding="utf-8") as file:
+
         file.write(str(anime["id"]) + "\n")
-        file.write(anime["title"]["romaji"] + "\n")
+        file.write(romaji + "\n")
         file.write(english + "\n")
-        file.write(anime["coverImage"]["extraLarge"] + "\n")
+        file.write(image + "\n")
         file.write(topic + "\n")
 
 
+# =====================================
+# خواندن اطلاعات انیمه
+# =====================================
+
 def load_today():
+
     if not os.path.exists(DATA_FILE):
-        raise Exception("اطلاعات پست اول پیدا نشد!")
+        raise Exception(
+            "اطلاعات پست اول پیدا نشد!"
+        )
 
     with open(DATA_FILE, "r", encoding="utf-8") as file:
+
         lines = file.read().splitlines()
 
     if len(lines) < 5:
-        raise Exception("فایل اطلاعات امروز ناقص است!")
+        raise Exception(
+            "فایل today_anime.txt ناقص است!"
+        )
 
     return {
         "id": lines[0],
@@ -130,7 +120,12 @@ def load_today():
     }
 
 
+# =====================================
+# ارسال عکس و متن به تلگرام
+# =====================================
+
 def send_photo(image_url, caption):
+
     image_response = requests.get(
         image_url,
         headers={
@@ -141,7 +136,9 @@ def send_photo(image_url, caption):
 
     image_response.raise_for_status()
 
-    telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
+    telegram_url = (
+        f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
+    )
 
     response = requests.post(
         telegram_url,
@@ -161,302 +158,359 @@ def send_photo(image_url, caption):
 
     response.raise_for_status()
 
-
-def make_morning_post(anime, topic):
-    name = anime["title"]["english"] or anime["title"]["romaji"]
-
-    posts = {
-        "guess_anime": f"""🎭🔥✨ حدس بزن انیمه رو! ✨🔥🎭
-
-🇮🇷 فارسی:
-🧩 این انیمه رو می‌شناسی؟ 👀
-اسمش رو حدس بزن!
-
-🇬🇧 English:
-🧩 Do you know this anime? 👀
-Guess its name!
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "guess_character": f"""👤🔥✨ حدس بزن شخصیت رو! ✨🔥👤
-
-🇮🇷 فارسی:
-🤔 این شخصیت مربوط به کدوم انیمه است؟
-
-🇬🇧 English:
-🤔 Which anime is this character from?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "anime_power": f"""💥⚔️✨ قدرت این شخصیت چقدره؟ ✨⚔️💥
-
-🇮🇷 فارسی:
-🔥 به نظرت این شخصیت چقدر قدرتمنده؟
-
-🇬🇧 English:
-🔥 How powerful do you think this character is?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "best_character": f"""🏆👑✨ بهترین شخصیت کیه؟ ✨👑🏆
-
-🇮🇷 فارسی:
-⭐ به نظرت شخصیت اصلی این انیمه جزو بهترین‌هاست؟
-
-🇬🇧 English:
-⭐ Do you think this anime has one of the best characters?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "guess_from_clue": f"""🕵️‍♂️🔎✨ حدس بزن! ✨🔎🕵️‍♂️
-
-🇮🇷 فارسی:
-🔐 سرنخ امروز:
-این انیمه یکی از آثار شناخته‌شده دنیای انیمه است!
-
-حدس بزن کدومه 👀
-
-🇬🇧 English:
-🔐 Today's clue:
-This is a well-known anime!
-
-Can you guess it? 👀
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "hero_or_villain": f"""🦸‍♂️😈✨ قهرمان یا شرور؟ ✨😈🦸‍♂️
-
-🇮🇷 فارسی:
-این انیمه بیشتر قهرمانیه یا فضای شرورانه داره؟ 👀
-
-🇬🇧 English:
-Is this anime more about heroes or villains? 👀
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "anime_world": f"""🌌🔥✨ وارد دنیای این انیمه میشی؟ ✨🔥🌌
-
-🇮🇷 فارسی:
-اگر می‌توانستی وارد دنیای این انیمه بشی، می‌رفتی؟ 😎
-
-🇬🇧 English:
-If you could enter this anime's world, would you? 😎
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "main_character": f"""⭐🎬✨ شخصیت اصلی! ✨🎬⭐
-
-🇮🇷 فارسی:
-به نظرت شخصیت اصلی این انیمه جذابه؟ 👀
-
-🇬🇧 English:
-Do you think the main character is interesting? 👀
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "strongest_character": f"""💪🔥✨ قوی‌ترین شخصیت! ✨🔥💪
-
-🇮🇷 فارسی:
-به نظرت قوی‌ترین شخصیت این انیمه کیه؟
-
-🇬🇧 English:
-Who do you think is the strongest character?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "most_popular": f"""🌟📊✨ چقدر محبوبه؟ ✨📊🌟
-
-🇮🇷 فارسی:
-فکر می‌کنی این انیمه بین طرفدارها محبوبه؟
-
-🇬🇧 English:
-Do you think this anime is popular among fans?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "funny_character": f"""😂🔥✨ شخصیت بامزه! ✨🔥😂
-
-🇮🇷 فارسی:
-به نظرت این انیمه شخصیت بامزه‌ای داره؟ 😂
-
-🇬🇧 English:
-Do you think this anime has a funny character? 😂
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "smart_character": f"""🧠🔥✨ شخصیت باهوش! ✨🔥🧠
-
-🇮🇷 فارسی:
-به نظرت شخصیت‌های این انیمه باهوشن؟
-
-🇬🇧 English:
-Do you think the characters are intelligent?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "best_fight": f"""⚔️💥✨ بهترین مبارزه! ✨💥⚔️
-
-🇮🇷 فارسی:
-به نظرت این انیمه مبارزه‌های خوبی داره؟
-
-🇬🇧 English:
-Do you think this anime has great fights?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "best_friend": f"""🤝🔥✨ بهترین رفیق! ✨🔥🤝
-
-🇮🇷 فارسی:
-کدوم شخصیت می‌تونه بهترین دوست قهرمان باشه؟
-
-🇬🇧 English:
-Which character could be the hero's best friend?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "best_story": f"""📖🔥✨ داستان چطوره؟ ✨🔥📖
-
-🇮🇷 فارسی:
-به نظرت داستان این انیمه جذابه؟
-
-🇬🇧 English:
-Do you think this anime has a good story?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "best_animation": f"""🎨✨🔥 کیفیت انیمیشن! 🔥✨🎨
-
-🇮🇷 فارسی:
-به نظرت انیمیشن این اثر خوبه؟
-
-🇬🇧 English:
-Do you think the animation looks good?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "anime_genre": f"""🎬🔥✨ ژانر رو حدس بزن! ✨🔥🎬
-
-🇮🇷 فارسی:
-🤔 فکر می‌کنی این انیمه چه ژانری داره؟
-
-🇬🇧 English:
-🤔 What genre do you think this anime is?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR""",
-
-        "guess_from_emoji": f"""😎🔥✨ حدس با ایموجی! ✨🔥😎
-
-🇮🇷 فارسی:
-🎭 این عکس چه انیمه‌ای رو به یادت میاره؟
-
-🇬🇧 English:
-🎭 What anime does this picture remind you of?
-
-🌟━━━━━━━━━━━━🌟
-⚔️ Infinity Anime ⚔️
-📢 https://t.me/InfinityAnimeIR"""
-    }
-
-    return posts.get(topic, posts["guess_anime"])
-
-
-def morning_post():
-    anime = get_random_anime()
-
-    topic = random.choice(TOPICS)
-
-    save_today(anime, topic)
-
-    caption = make_morning_post(anime, topic)
-
-    send_photo(
-        anime["coverImage"]["extraLarge"],
-        caption
+    print(
+        "✅ عکس و متن با موفقیت ارسال شد!"
     )
 
-    print("✅ پست اول ارسال شد!")
+
+# =====================================
+# موضوعات مختلف
+# =====================================
+
+TOPICS = [
+
+    "guess_anime",
+    "guess_character",
+    "strongest_character",
+    "best_character",
+    "guess_from_clue",
+    "hero_or_villain",
+    "anime_world",
+    "main_character",
+    "best_fight",
+    "funny_character",
+    "smart_character",
+    "best_story",
+    "best_animation",
+    "anime_genre",
+    "anime_fact",
+    "anime_choice",
+    "anime_challenge",
+    "anime_mystery",
+    "daily_anime"
+
+]
 
 
-def evening_post():
-    anime = load_today()
+# =====================================
+# ساخت پست اول
+# =====================================
 
-    name = anime["english"] or anime["romaji"]
+def create_morning_caption(topic):
 
-    caption = f"""🎯🔥✨ جواب پست امروز! ✨🔥🎯
+    captions = {
+
+        "guess_anime": """
+🎭🔥✨ حدس بزن انیمه رو! ✨🔥🎭
 
 🇮🇷 فارسی:
 
-🎬 جواب امروز:
+🧩 این انیمه رو می‌شناسی؟ 👀
 
-⭐ {name}
+🤔 اسمش رو حدس بزن و در کامنت بنویس!
 
-😎 حالا بگو درست حدس زده بودی یا نه!
+🚫 تقلب ممنوع 😎
+
+🌟━━━━━━━━━━━━🌟
 
 🇬🇧 English:
 
-🎬 Today's answer:
+🧩 Do you know this anime? 👀
 
-⭐ {name}
+🤔 Guess the anime name!
 
-😎 Did you guess it correctly?
+🚫 No cheating 😎
 
 🌟━━━━━━━━━━━━🌟
 
 ⚔️✨ Infinity Anime ✨⚔️
 
-📢 کانال:
+📢 کانال ما:
+
 https://t.me/InfinityAnimeIR
-"""
+""",
 
-    send_photo(
-        anime["image"],
-        caption
-    )
+        "guess_character": """
+👤🔥✨ حدس بزن شخصیت رو! ✨🔥👤
 
-    print("✅ پست دوم ارسال شد!")
+🇮🇷 فارسی:
 
+🤔 این شخصیت مربوط به کدوم انیمه است؟
 
-if POST_NUMBER == "morning":
-    morning_post()
+💬 جواب رو در کامنت بنویس!
 
-elif POST_NUMBER == "evening":
-    evening_post()
+🌟━━━━━━━━━━━━🌟
 
-else:
-    raise Exception(
-        "POST_NUMBER نامعتبر است: " + POST_NUMBER
-    )
+🇬🇧 English:
+
+🤔 Which anime is this character from?
+
+💬 Write your answer in the comments!
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "strongest_character": """
+💪🔥✨ قوی‌ترین شخصیت کیه؟ ✨🔥💪
+
+🇮🇷 فارسی:
+
+⚔️ به نظرت قوی‌ترین شخصیت این انیمه کیه؟
+
+💬 نظرت رو بنویس!
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+⚔️ Who do you think is the strongest character?
+
+💬 Tell us your opinion!
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "best_character": """
+👑🔥✨ بهترین شخصیت! ✨🔥👑
+
+🇮🇷 فارسی:
+
+⭐ به نظرت بهترین شخصیت این انیمه کیه؟
+
+💬 اسمش رو کامنت کن!
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+⭐ Who is the best character in this anime?
+
+💬 Comment the name!
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "guess_from_clue": """
+🕵️‍♂️🔎✨ حدس بزن! ✨🔎🕵️‍♂️
+
+🇮🇷 فارسی:
+
+🔐 سرنخ امروز:
+
+این انیمه بین طرفداران خیلی شناخته شده است! 👀
+
+🤔 حدس می‌زنی کدوم انیمه است؟
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🔐 Today's clue:
+
+This anime is well known among fans! 👀
+
+🤔 Can you guess it?
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "hero_or_villain": """
+🦸‍♂️😈✨ قهرمان یا شرور؟ ✨😈🦸‍♂️
+
+🇮🇷 فارسی:
+
+🔥 به نظرت این انیمه بیشتر قهرمان داره یا شرور؟
+
+💬 نظرت رو بگو!
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🔥 Is this anime more about heroes or villains?
+
+💬 Tell us what you think!
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "anime_world": """
+🌌🔥✨ دنیای انیمه! ✨🔥🌌
+
+🇮🇷 فارسی:
+
+🌍 اگر می‌توانستی وارد دنیای این انیمه بشی، می‌رفتی؟ 😎
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🌍 If you could enter this anime's world, would you? 😎
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "main_character": """
+⭐🎬✨ شخصیت اصلی! ✨🎬⭐
+
+🇮🇷 فارسی:
+
+🔥 به نظرت شخصیت اصلی این انیمه جذابه؟
+
+💬 نظرت رو بنویس!
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🔥 Do you think the main character is interesting?
+
+💬 Tell us your opinion!
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "best_fight": """
+⚔️💥✨ بهترین مبارزه! ✨💥⚔️
+
+🇮🇷 فارسی:
+
+🔥 به نظرت این انیمه مبارزه‌های خوبی داره؟
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🔥 Do you think this anime has great fights?
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "funny_character": """
+😂🔥✨ شخصیت بامزه! ✨🔥😂
+
+🇮🇷 فارسی:
+
+🤣 به نظرت این انیمه شخصیت بامزه‌ای داره؟
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🤣 Do you think this anime has a funny character?
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "smart_character": """
+🧠🔥✨ شخصیت باهوش! ✨🔥🧠
+
+🇮🇷 فارسی:
+
+🧠 به نظرت شخصیت‌های این انیمه باهوشن؟
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🧠 Do you think the characters are intelligent?
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "best_story": """
+📖🔥✨ داستان انیمه! ✨🔥📖
+
+🇮🇷 فارسی:
+
+📚 به نظرت داستان این انیمه جذابه؟
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+📚 Do you think this anime has a good story?
+
+🌟━━━━━━━━━━━━🌟
+
+⚔️✨ Infinity Anime ✨⚔️
+
+📢 کانال ما:
+
+https://t.me/InfinityAnimeIR
+""",
+
+        "best_animation": """
+🎨🔥✨ کیفیت انیمیشن! ✨🔥🎨
+
+🇮🇷 فارسی:
+
+🎬 به نظرت کیفیت انیمیشن این اثر خوبه؟
+
+🌟━━━━━━━━━━━━🌟
+
+🇬🇧 English:
+
+🎬 Do you think the animation looks good?
+
+🌟━━━━━━━━━━━━🌟
