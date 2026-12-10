@@ -7,11 +7,43 @@ CHANNEL = "@InfinityAnimeIR"
 POST_NUMBER = os.environ.get("POST_NUMBER", "morning")
 
 ANILIST_URL = "https://graphql.anilist.co"
+DATA_FILE = "today_anime.txt"
 
 
-# =========================
-# پیدا کردن انیمه
-# =========================
+TOPICS = [
+    "guess_anime",
+    "guess_character",
+    "anime_power",
+    "best_character",
+    "guess_from_clue",
+    "hero_or_villain",
+    "anime_world",
+    "main_character",
+    "strongest_character",
+    "most_popular",
+    "funny_character",
+    "smart_character",
+    "best_fight",
+    "best_friend",
+    "best_story",
+    "best_animation",
+    "anime_genre",
+    "guess_from_emoji",
+    "old_or_new",
+    "anime_fact",
+    "character_role",
+    "anime_mystery",
+    "favorite_character",
+    "anime_challenge",
+    "guess_the_name",
+    "anime_trivia",
+    "who_is_this",
+    "anime_choice",
+    "hidden_clue",
+    "daily_anime"
+]
+
+
 def get_random_anime():
     page = random.randint(1, 100)
 
@@ -31,6 +63,7 @@ def get_random_anime():
                 coverImage {
                     extraLarge
                 }
+                genres
             }
         }
     }
@@ -52,9 +85,6 @@ def get_random_anime():
         timeout=30
     )
 
-    if not response.ok:
-        print(response.text)
-
     response.raise_for_status()
 
     data = response.json()
@@ -65,50 +95,42 @@ def get_random_anime():
     anime_list = data["data"]["Page"]["media"]
 
     if not anime_list:
-        raise Exception("هیچ انیمه‌ای پیدا نشد!")
+        raise Exception("No anime found!")
 
     return anime_list[0]
 
 
-# =========================
-# ذخیره اطلاعات انیمه
-# =========================
-def save_anime(anime):
+def save_today(anime, topic):
     english = anime["title"].get("english") or ""
 
-    with open("today_anime.txt", "w", encoding="utf-8") as f:
-        f.write(str(anime["id"]) + "\n")
-        f.write(anime["title"]["romaji"] + "\n")
-        f.write(english + "\n")
-        f.write(anime["coverImage"]["extraLarge"])
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
+        file.write(str(anime["id"]) + "\n")
+        file.write(anime["title"]["romaji"] + "\n")
+        file.write(english + "\n")
+        file.write(anime["coverImage"]["extraLarge"] + "\n")
+        file.write(topic + "\n")
 
 
-# =========================
-# خواندن اطلاعات انیمه
-# =========================
-def load_anime():
-    if not os.path.exists("today_anime.txt"):
-        raise Exception("اطلاعات پست صبح پیدا نشد!")
+def load_today():
+    if not os.path.exists(DATA_FILE):
+        raise Exception("اطلاعات پست اول پیدا نشد!")
 
-    with open("today_anime.txt", "r", encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    with open(DATA_FILE, "r", encoding="utf-8") as file:
+        lines = file.read().splitlines()
 
-    if len(lines) < 4:
-        raise Exception("فایل today_anime.txt ناقص است!")
+    if len(lines) < 5:
+        raise Exception("فایل اطلاعات امروز ناقص است!")
 
     return {
         "id": lines[0],
         "romaji": lines[1],
         "english": lines[2],
-        "image": lines[3]
+        "image": lines[3],
+        "topic": lines[4]
     }
 
 
-# =========================
-# ارسال عکس به تلگرام
-# =========================
 def send_photo(image_url, caption):
-
     image_response = requests.get(
         image_url,
         headers={
@@ -139,77 +161,274 @@ def send_photo(image_url, caption):
 
     response.raise_for_status()
 
-    print("✅ پست با موفقیت ارسال شد!")
 
+def make_morning_post(anime, topic):
+    name = anime["title"]["english"] or anime["title"]["romaji"]
 
-# =========================
-# پست اول - حدس انیمه
-# =========================
-def morning_post():
-
-    anime = get_random_anime()
-
-    image = anime["coverImage"]["extraLarge"]
-
-    save_anime(anime)
-
-    caption = """🎭🔥✨ حدس بزن انیمه رو! ✨🔥🎭
+    posts = {
+        "guess_anime": f"""🎭🔥✨ حدس بزن انیمه رو! ✨🔥🎭
 
 🇮🇷 فارسی:
-
 🧩 این انیمه رو می‌شناسی؟ 👀
-
-🤔 اسمش رو حدس بزن و توی کامنت بنویس!
-
-🚫 تقلب ممنوع 😎
-
-🌟━━━━━━━━━━━━🌟
+اسمش رو حدس بزن!
 
 🇬🇧 English:
-
 🧩 Do you know this anime? 👀
-
-🤔 Guess the name and write it in the comments!
-
-🚫 No cheating 😎
+Guess its name!
 
 🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
 
-⚔️✨ Infinity Anime ✨⚔️
+        "guess_character": f"""👤🔥✨ حدس بزن شخصیت رو! ✨🔥👤
 
-📢 کانال ما:
-https://t.me/InfinityAnimeIR
-"""
+🇮🇷 فارسی:
+🤔 این شخصیت مربوط به کدوم انیمه است؟
 
-    send_photo(image, caption)
+🇬🇧 English:
+🤔 Which anime is this character from?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "anime_power": f"""💥⚔️✨ قدرت این شخصیت چقدره؟ ✨⚔️💥
+
+🇮🇷 فارسی:
+🔥 به نظرت این شخصیت چقدر قدرتمنده؟
+
+🇬🇧 English:
+🔥 How powerful do you think this character is?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "best_character": f"""🏆👑✨ بهترین شخصیت کیه؟ ✨👑🏆
+
+🇮🇷 فارسی:
+⭐ به نظرت شخصیت اصلی این انیمه جزو بهترین‌هاست؟
+
+🇬🇧 English:
+⭐ Do you think this anime has one of the best characters?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "guess_from_clue": f"""🕵️‍♂️🔎✨ حدس بزن! ✨🔎🕵️‍♂️
+
+🇮🇷 فارسی:
+🔐 سرنخ امروز:
+این انیمه یکی از آثار شناخته‌شده دنیای انیمه است!
+
+حدس بزن کدومه 👀
+
+🇬🇧 English:
+🔐 Today's clue:
+This is a well-known anime!
+
+Can you guess it? 👀
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "hero_or_villain": f"""🦸‍♂️😈✨ قهرمان یا شرور؟ ✨😈🦸‍♂️
+
+🇮🇷 فارسی:
+این انیمه بیشتر قهرمانیه یا فضای شرورانه داره؟ 👀
+
+🇬🇧 English:
+Is this anime more about heroes or villains? 👀
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "anime_world": f"""🌌🔥✨ وارد دنیای این انیمه میشی؟ ✨🔥🌌
+
+🇮🇷 فارسی:
+اگر می‌توانستی وارد دنیای این انیمه بشی، می‌رفتی؟ 😎
+
+🇬🇧 English:
+If you could enter this anime's world, would you? 😎
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "main_character": f"""⭐🎬✨ شخصیت اصلی! ✨🎬⭐
+
+🇮🇷 فارسی:
+به نظرت شخصیت اصلی این انیمه جذابه؟ 👀
+
+🇬🇧 English:
+Do you think the main character is interesting? 👀
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "strongest_character": f"""💪🔥✨ قوی‌ترین شخصیت! ✨🔥💪
+
+🇮🇷 فارسی:
+به نظرت قوی‌ترین شخصیت این انیمه کیه؟
+
+🇬🇧 English:
+Who do you think is the strongest character?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "most_popular": f"""🌟📊✨ چقدر محبوبه؟ ✨📊🌟
+
+🇮🇷 فارسی:
+فکر می‌کنی این انیمه بین طرفدارها محبوبه؟
+
+🇬🇧 English:
+Do you think this anime is popular among fans?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "funny_character": f"""😂🔥✨ شخصیت بامزه! ✨🔥😂
+
+🇮🇷 فارسی:
+به نظرت این انیمه شخصیت بامزه‌ای داره؟ 😂
+
+🇬🇧 English:
+Do you think this anime has a funny character? 😂
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "smart_character": f"""🧠🔥✨ شخصیت باهوش! ✨🔥🧠
+
+🇮🇷 فارسی:
+به نظرت شخصیت‌های این انیمه باهوشن؟
+
+🇬🇧 English:
+Do you think the characters are intelligent?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "best_fight": f"""⚔️💥✨ بهترین مبارزه! ✨💥⚔️
+
+🇮🇷 فارسی:
+به نظرت این انیمه مبارزه‌های خوبی داره؟
+
+🇬🇧 English:
+Do you think this anime has great fights?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "best_friend": f"""🤝🔥✨ بهترین رفیق! ✨🔥🤝
+
+🇮🇷 فارسی:
+کدوم شخصیت می‌تونه بهترین دوست قهرمان باشه؟
+
+🇬🇧 English:
+Which character could be the hero's best friend?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "best_story": f"""📖🔥✨ داستان چطوره؟ ✨🔥📖
+
+🇮🇷 فارسی:
+به نظرت داستان این انیمه جذابه؟
+
+🇬🇧 English:
+Do you think this anime has a good story?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "best_animation": f"""🎨✨🔥 کیفیت انیمیشن! 🔥✨🎨
+
+🇮🇷 فارسی:
+به نظرت انیمیشن این اثر خوبه؟
+
+🇬🇧 English:
+Do you think the animation looks good?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "anime_genre": f"""🎬🔥✨ ژانر رو حدس بزن! ✨🔥🎬
+
+🇮🇷 فارسی:
+🤔 فکر می‌کنی این انیمه چه ژانری داره؟
+
+🇬🇧 English:
+🤔 What genre do you think this anime is?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR""",
+
+        "guess_from_emoji": f"""😎🔥✨ حدس با ایموجی! ✨🔥😎
+
+🇮🇷 فارسی:
+🎭 این عکس چه انیمه‌ای رو به یادت میاره؟
+
+🇬🇧 English:
+🎭 What anime does this picture remind you of?
+
+🌟━━━━━━━━━━━━🌟
+⚔️ Infinity Anime ⚔️
+📢 https://t.me/InfinityAnimeIR"""
+    }
+
+    return posts.get(topic, posts["guess_anime"])
+
+
+def morning_post():
+    anime = get_random_anime()
+
+    topic = random.choice(TOPICS)
+
+    save_today(anime, topic)
+
+    caption = make_morning_post(anime, topic)
+
+    send_photo(
+        anime["coverImage"]["extraLarge"],
+        caption
+    )
 
     print("✅ پست اول ارسال شد!")
 
 
-# =========================
-# پست دوم - جواب
-# =========================
 def evening_post():
-
-    anime = load_anime()
+    anime = load_today()
 
     name = anime["english"] or anime["romaji"]
 
-    caption = f"""🎯🔥✨ جواب حدس امروز! ✨🔥🎯
+    caption = f"""🎯🔥✨ جواب پست امروز! ✨🔥🎯
 
 🇮🇷 فارسی:
 
-🎬 جواب انیمه امروز:
+🎬 جواب امروز:
 
 ⭐ {name}
 
-😎 درست حدس زده بودی؟
-
-🌟━━━━━━━━━━━━🌟
+😎 حالا بگو درست حدس زده بودی یا نه!
 
 🇬🇧 English:
 
-🎬 Today's anime answer:
+🎬 Today's answer:
 
 ⭐ {name}
 
@@ -219,29 +438,25 @@ def evening_post():
 
 ⚔️✨ Infinity Anime ✨⚔️
 
-📢 کانال ما:
+📢 کانال:
 https://t.me/InfinityAnimeIR
 """
 
-    send_photo(anime["image"], caption)
+    send_photo(
+        anime["image"],
+        caption
+    )
 
     print("✅ پست دوم ارسال شد!")
 
 
-# =========================
-# اجرای ربات
-# =========================
-
 if POST_NUMBER == "morning":
-
     morning_post()
 
 elif POST_NUMBER == "evening":
-
     evening_post()
 
 else:
-
     raise Exception(
         "POST_NUMBER نامعتبر است: " + POST_NUMBER
     )
