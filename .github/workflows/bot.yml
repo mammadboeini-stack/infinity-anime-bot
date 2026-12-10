@@ -2,8 +2,10 @@ name: Infinity Anime Bot
 
 on:
   workflow_dispatch:
+
   schedule:
     - cron: "0 12 * * *"
+    - cron: "0 20 * * *"
 
 permissions:
   contents: write
@@ -13,7 +15,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+
+      - name: Get repository
         uses: actions/checkout@v4
 
       - name: Setup Python
@@ -24,9 +27,21 @@ jobs:
       - name: Install requests
         run: pip install requests
 
+      - name: Find post number
+        id: post
+        run: |
+          HOUR=$(date -u +"%H")
+
+          if [ "$HOUR" = "12" ]; then
+            echo "number=1" >> $GITHUB_OUTPUT
+          else
+            echo "number=2" >> $GITHUB_OUTPUT
+          fi
+
       - name: Run bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          POST_NUMBER: ${{ steps.post.outputs.number }}
         run: python bot.py
 
       - name: Save posted anime
@@ -34,5 +49,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add posted_anime.txt
-          git diff --cached --quiet || git commit -m "Update posted anime list"
+          git diff --cached --quiet || git commit -m "Save posted anime"
           git push
