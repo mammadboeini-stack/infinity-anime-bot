@@ -1,46 +1,14 @@
 import os
-import random
 import requests
 from datetime import datetime
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
-ANIME_LIST = [
-    "One Piece",
-    "Naruto",
-    "Bleach",
-    "Demon Slayer",
-    "Attack on Titan",
-    "Jujutsu Kaisen",
-    "Death Note",
-    "Dragon Ball",
-    "Solo Leveling",
-    "My Hero Academia"
-]
-
 POSTED_FILE = "posted_anime.txt"
 
-# انیمه‌های قبلی
-if os.path.exists(POSTED_FILE):
-    with open(POSTED_FILE, "r", encoding="utf-8") as f:
-        posted = [x.strip() for x in f if x.strip()]
-else:
-    posted = []
-
-available = [x for x in ANIME_LIST if x not in posted]
-
-if len(available) < 2:
-    posted = []
-    available = ANIME_LIST.copy()
-
-# دو انیمه متفاوت برای امروز
-selected = random.sample(available, 2)
-
-ANIME_NAME = selected[0]
-
-# موضوع روز
-topics = [
+# موضوع‌های روز
+TOPICS = [
     "guess",
     "character",
     "facts",
@@ -48,20 +16,40 @@ topics = [
     "battle"
 ]
 
-day_number = datetime.utcnow().timetuple().tm_yday
-topic = topics[day_number % len(topics)]
+# -------------------------
+# خواندن انیمه‌های قبلی
+# -------------------------
 
-# گرفتن اطلاعات انیمه
+if os.path.exists(POSTED_FILE):
+    with open(POSTED_FILE, "r", encoding="utf-8") as f:
+        posted = set(x.strip() for x in f if x.strip())
+else:
+    posted = set()
+
+
+# -------------------------
+# انتخاب تصادفی از AniList
+# -------------------------
+
 query = """
-query ($search: String) {
-  Media(search: $search, type: ANIME) {
+query {
+  Media(
+    type: ANIME
+    isAdult: false
+    sort: RANDOM
+    perPage: 1
+  ) {
+    id
+
     title {
       romaji
       english
     }
+
     coverImage {
       extraLarge
     }
+
     characters(sort: FAVOURITES_DESC, perPage: 1) {
       edges {
         node {
@@ -75,174 +63,241 @@ query ($search: String) {
 }
 """
 
-def get_anime(anime_name):
-    response = requests.post(
-        "https://graphql.anilist.co",
-        json={
-            "query": query,
-            "variables": {"search": anime_name}
-        },
-        headers={
-            "User-Agent": "InfinityAnimeBot/1.0"
-        },
-        timeout=30
-    )
 
-    response.raise_for_status()
+def get_random_anime():
 
-    data = response.json()
-    anime = data.get("data", {}).get("Media")
+    for attempt in range(20):
 
-    if not anime:
-        raise Exception(f"Anime not found: {anime_name}")
+        response = requests.post(
+            "https://graphql.anilist.co",
+            json={
+                "query": query
+            },
+            headers={
+                "User-Agent": "InfinityAnimeBot/1.0"
+            },
+            timeout=30
+        )
 
-    return anime
+        response.raise_for_status()
+
+        data = response.json()
+
+        anime = data.get("data", {}).get("Media")
+
+        if not anime:
+            continue
+
+        anime_id = str(anime["id"])
+
+        # اگر قبلاً ارسال نشده
+        if anime_id not in posted:
+            return anime, anime_id
+
+    raise Exception("Could not find a new anime.")
 
 
-def send_post(anime_name, number):
-    anime = get_anime(anime_name)
+anime, anime_id = get_random_anime()
 
-    image_url = anime["coverImage"]["extraLarge"]
 
-    anime_title = (
-        anime["title"]["english"]
-        or anime["title"]["romaji"]
-    )
+# -------------------------
+# اطلاعات انیمه
+# -------------------------
 
-    character = "نامشخص"
+anime_name = (
+    anime["title"]["english"]
+    or anime["title"]["romaji"]
+)
 
-    if anime.get("characters", {}).get("edges"):
-        character = anime["characters"]["edges"][0]["node"]["name"]["full"]
+image_url = anime["coverImage"]["extraLarge"]
 
-    if topic == "guess":
+character = "Unknown"
 
-        if number == 1:
-            caption = f"""🎭🔥 حدس بزن انیمه چیه!
+if anime.get("characters", {}).get("edges"):
+    character = anime["characters"]["edges"][0]["node"]["name"]["full"]
+
+
+# -------------------------
+# موضوع همان روز
+# -------------------------
+
+today = datetime.utcnow().date()
+
+day_number = today.toordinal()
+
+topic = TOPICS[day_number % len(TOPICS)]
+
+
+# -------------------------
+# تشخیص نوبت پست
+# -------------------------
+
+post_number = os.environ.get("POST_NUMBER", "1")
+
+
+# -------------------------
+# ساخت متن فارسی + انگلیسی
+# -------------------------
+
+if topic == "guess":
+
+    if post_number == "1":
+
+        caption = f"""🎭🔥 حدس بزن انیمه چیه!
 
 🇮🇷 فارسی:
 👀 به عکس نگاه کن و اسم انیمه رو حدس بزن!
 💬 جوابت رو در دیدگاه‌ها بنویس.
+تقلب ممنوع! 😎
 
 🇬🇧 English:
 👀 Look at the picture and guess the anime!
 💬 Write your answer in the comments.
-
-⚔️ Infinity Anime ⚔️"""
-        else:
-            caption = f"""🎭🔥 چالش دوم امروز!
-
-🇮🇷 فارسی:
-این یکی رو هم می‌تونی حدس بزنی؟ 😎
-💬 جواب رو در دیدگاه‌ها بنویس.
-
-🇬🇧 English:
-Can you guess this one too? 😎
-💬 Write your answer in the comments.
-
-⚔️ Infinity Anime ⚔️"""
-
-    elif topic == "character":
-
-        caption = f"""⚔️ معرفی شخصیت
-
-🇮🇷 فارسی:
-🎬 انیمه: {anime_title}
-👤 شخصیت: {character}
-⭐ این شخصیت رو می‌شناسی؟
-
-🇬🇧 English:
-🎬 Anime: {anime_title}
-👤 Character: {character}
-⭐ Do you know this character?
-
-⚔️ Infinity Anime ⚔️"""
-
-    elif topic == "facts":
-
-        caption = f"""🧠🔥 اطلاعات جالب
-
-🇮🇷 فارسی:
-🎬 انیمه: {anime_title}
-👀 درباره این انیمه چی می‌دونی؟
-💬 نظرت رو بنویس!
-
-🇬🇧 English:
-🎬 Anime: {anime_title}
-👀 What do you know about this anime?
-💬 Tell us your opinion!
-
-⚔️ Infinity Anime ⚔️"""
-
-    elif topic == "recommend":
-
-        caption = f"""🌟 پیشنهاد امروز
-
-🇮🇷 فارسی:
-🎬 {anime_title}
-🔥 اگر دنبال یک انیمه جذاب هستی، این یکی رو امتحان کن!
-⭐ از ۱۰ چه امتیازی میدی؟
-
-🇬🇧 English:
-🎬 {anime_title}
-🔥 Looking for a great anime? Give this one a try!
-⭐ What rating would you give it out of 10?
+No cheating! 😎
 
 ⚔️ Infinity Anime ⚔️"""
 
     else:
 
-        caption = f"""🔥⚔️ نبرد!
+        caption = f"""🎭🔥 چالش دوم امروز!
 
 🇮🇷 فارسی:
-🎬 انیمه: {anime_title}
-💥 به نظرت قوی‌ترین شخصیت این انیمه کیه؟
-👊 اسمت رو در دیدگاه‌ها بنویس!
+👀 این یکی رو هم می‌تونی حدس بزنی؟
+💬 جواب رو در دیدگاه‌ها بنویس!
 
 🇬🇧 English:
-🎬 Anime: {anime_title}
-💥 Who do you think is the strongest character?
-👊 Write your answer in the comments!
+👀 Can you guess this one too?
+💬 Write your answer in the comments!
 
 ⚔️ Infinity Anime ⚔️"""
 
-    # دانلود عکس
-    image = requests.get(
-        image_url,
-        headers={
-            "User-Agent": "InfinityAnimeBot/1.0"
-        },
-        timeout=30
-    )
 
-    image.raise_for_status()
+elif topic == "character":
 
-    # ارسال
-    telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
+    caption = f"""⚔️🔥 شخصیت امروز
 
-    result = requests.post(
-        telegram_url,
-        data={
-            "chat_id": CHANNEL,
-            "caption": caption
-        },
-        files={
-            "photo": ("anime.jpg", image.content)
-        },
-        timeout=30
-    )
+🇮🇷 فارسی:
+🎬 انیمه: {anime_name}
+👤 شخصیت: {character}
 
-    result.raise_for_status()
+⭐ این شخصیت رو می‌شناسی؟
+💬 نظرت درباره این شخصیت چیه؟
 
-    print(f"✅ Post {number} sent: {anime_name}")
+🇬🇧 English:
+🎬 Anime: {anime_name}
+👤 Character: {character}
+
+⭐ Do you know this character?
+💬 What do you think about them?
+
+⚔️ Infinity Anime ⚔️"""
 
 
-# ارسال دو پست
-send_post(selected[0], 1)
-send_post(selected[1], 2)
+elif topic == "facts":
 
-# ذخیره انیمه‌ها
+    caption = f"""🧠🔥 اطلاعات جالب
+
+🇮🇷 فارسی:
+🎬 انیمه: {anime_name}
+
+👀 درباره این انیمه چی می‌دونی؟
+💬 نظرت رو در دیدگاه‌ها بنویس!
+
+🇬🇧 English:
+🎬 Anime: {anime_name}
+
+👀 What do you know about this anime?
+💬 Tell us your opinion!
+
+⚔️ Infinity Anime ⚔️"""
+
+
+elif topic == "recommend":
+
+    caption = f"""🌟🔥 پیشنهاد امروز
+
+🇮🇷 فارسی:
+🎬 {anime_name}
+
+اگر دنبال یک انیمه جذاب هستی،
+این یکی رو هم امتحان کن! 😎
+
+⭐ از ۱۰ چه امتیازی بهش میدی؟
+
+🇬🇧 English:
+🎬 {anime_name}
+
+Looking for a great anime?
+Give this one a try! 😎
+
+⭐ What rating would you give it out of 10?
+
+⚔️ Infinity Anime ⚔️"""
+
+
+else:
+
+    caption = f"""🔥⚔️ نبرد امروز!
+
+🇮🇷 فارسی:
+🎬 انیمه: {anime_name}
+
+💥 به نظرت قوی‌ترین شخصیت این انیمه کیه؟
+👊 جواب خودت رو بنویس!
+
+🇬🇧 English:
+🎬 Anime: {anime_name}
+
+💥 Who do you think is the strongest character?
+👊 Write your answer!
+
+⚔️ Infinity Anime ⚔️"""
+
+
+# -------------------------
+# دانلود عکس
+# -------------------------
+
+image_response = requests.get(
+    image_url,
+    headers={
+        "User-Agent": "InfinityAnimeBot/1.0"
+    },
+    timeout=30
+)
+
+image_response.raise_for_status()
+
+
+# -------------------------
+# ارسال به تلگرام
+# -------------------------
+
+telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
+
+telegram_response = requests.post(
+    telegram_url,
+    data={
+        "chat_id": CHANNEL,
+        "caption": caption
+    },
+    files={
+        "photo": ("anime.jpg", image_response.content)
+    },
+    timeout=30
+)
+
+telegram_response.raise_for_status()
+
+
+# -------------------------
+# ذخیره انیمه ارسال‌شده
+# -------------------------
+
 with open(POSTED_FILE, "a", encoding="utf-8") as f:
-    f.write(selected[0] + "\n")
-    f.write(selected[1] + "\n")
+    f.write(anime_id + "\n")
 
-print("🎉 Two posts completed!")
+print("✅ Post sent successfully!")
+print(f"🎬 Anime: {anime_name}")
+print(f"📅 Topic: {topic}")
+print(f"📝 Post number: {post_number}")
