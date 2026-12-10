@@ -15,9 +15,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
-      - name: Get repository
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -33,9 +34,9 @@ jobs:
           HOUR=$(date -u +"%H")
 
           if [ "$HOUR" = "12" ]; then
-            echo "number=1" >> $GITHUB_OUTPUT
+            echo "number=1" >> "$GITHUB_OUTPUT"
           else
-            echo "number=2" >> $GITHUB_OUTPUT
+            echo "number=2" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run bot
@@ -45,9 +46,14 @@ jobs:
         run: python bot.py
 
       - name: Save today's anime
+        if: steps.post.outputs.number == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add today_anime.txt
-          git diff --cached --quiet || git commit -m "Save today's anime"
-          git push
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Save today's anime"
+            git push
+          fi
