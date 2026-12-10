@@ -19,48 +19,59 @@ ANIME_LIST = [
 ]
 
 POSTED_FILE = "posted_anime.txt"
+TYPE_FILE = "post_type.txt"
 
-# خواندن لیست انیمه‌های قبلی
+
+# -------------------------
+# انتخاب انیمه بدون تکرار
+# -------------------------
+
 if os.path.exists(POSTED_FILE):
     with open(POSTED_FILE, "r", encoding="utf-8") as f:
-        posted_anime = [line.strip() for line in f if line.strip()]
+        posted = [x.strip() for x in f if x.strip()]
 else:
-    posted_anime = []
+    posted = []
 
-# انتخاب انیمه‌ای که قبلاً ارسال نشده
-available_anime = [
-    anime for anime in ANIME_LIST
-    if anime not in posted_anime
+available = [x for x in ANIME_LIST if x not in posted]
+
+if not available:
+    posted = []
+    available = ANIME_LIST.copy()
+
+ANIME_NAME = random.choice(available)
+
+
+# -------------------------
+# انتخاب نوع پست
+# -------------------------
+
+post_types = [
+    "guess",
+    "introduce",
+    "character",
+    "facts",
+    "battle",
+    "recommend"
 ]
 
-# اگر همه ارسال شده‌اند، دوباره از اول شروع کن
-if not available_anime:
-    posted_anime = []
-    available_anime = ANIME_LIST.copy()
+if os.path.exists(TYPE_FILE):
+    with open(TYPE_FILE, "r", encoding="utf-8") as f:
+        old_type = f.read().strip()
+else:
+    old_type = ""
 
-    with open(POSTED_FILE, "w", encoding="utf-8") as f:
-        pass
+available_types = [x for x in post_types if x != old_type]
 
-ANIME_NAME = random.choice(available_anime)
+POST_TYPE = random.choice(available_types)
 
-print(f"🎬 Selected: {ANIME_NAME}")
+with open(TYPE_FILE, "w", encoding="utf-8") as f:
+    f.write(POST_TYPE)
 
-# کپشن
-caption = f"""🎭🔥 GUESS THE ANIME!
 
-🇮🇷 فارسی:
-حدس بزن این انیمه چیه! 👀
-جوابت رو در دیدگاه‌ها بنویس.
-تقلب ممنوع! 😎
+# -------------------------
+# گرفتن اطلاعات انیمه
+# -------------------------
 
-🇬🇧 English:
-Can you guess the anime? 👀
-Write your answer in the comments.
-No cheating! 😎
-
-⚔️ Infinity Anime ⚔️"""
-
-# جستجوی انیمه در AniList
 query = """
 query ($search: String) {
   Media(search: $search, type: ANIME) {
@@ -68,8 +79,18 @@ query ($search: String) {
       romaji
       english
     }
+    description(asHtml: false)
     coverImage {
       extraLarge
+    }
+    characters(sort: FAVOURITES_DESC, perPage: 1) {
+      edges {
+        node {
+          name {
+            full
+          }
+        }
+      }
     }
   }
 }
@@ -99,7 +120,105 @@ if not anime:
 
 image_url = anime["coverImage"]["extraLarge"]
 
+english_name = anime["title"]["english"] or anime["title"]["romaji"]
+
+character = "Unknown"
+
+if anime.get("characters", {}).get("edges"):
+    character = anime["characters"]["edges"][0]["node"]["name"]["full"]
+
+
+# -------------------------
+# ساخت متن پست
+# -------------------------
+
+if POST_TYPE == "guess":
+
+    caption = f"""🎭🔥 GUESS THE ANIME!
+
+👀 حدس بزن این انیمه چیه؟
+
+🇮🇷 اسم انیمه رو در دیدگاه‌ها بنویس!
+
+🇬🇧 Can you guess this anime?
+Write your answer in the comments!
+
+⚔️ Infinity Anime ⚔️"""
+
+
+elif POST_TYPE == "introduce":
+
+    caption = f"""⭐ معرفی انیمه
+
+🎬 {english_name}
+
+🔥 یکی از انیمه‌های جذاب برای تماشا!
+
+👀 اگر این انیمه رو دیدی، نظرت رو بگو.
+
+⚔️ Infinity Anime ⚔️"""
+
+
+elif POST_TYPE == "character":
+
+    caption = f"""⚔️ شخصیت انیمه
+
+🎬 انیمه: {english_name}
+
+👤 شخصیت: {character}
+
+🔥 این شخصیت رو می‌شناسی؟
+
+نظرت درباره این شخصیت چیه؟ 👀
+
+⚔️ Infinity Anime ⚔️"""
+
+
+elif POST_TYPE == "facts":
+
+    caption = f"""🧠🔥 اطلاعات جالب
+
+🎬 انیمه: {english_name}
+
+⭐ امروز نوبت این انیمه است!
+
+👀 چندتا اطلاعات جالب درباره این انیمه می‌دونستی؟
+
+نظرت رو بنویس 👇
+
+⚔️ Infinity Anime ⚔️"""
+
+
+elif POST_TYPE == "battle":
+
+    caption = f"""🔥⚔️ BATTLE TIME!
+
+🎬 انیمه: {english_name}
+
+👀 به نظرت قوی‌ترین شخصیت این انیمه کیه؟
+
+💥 اسم شخصیت موردنظرت رو بنویس!
+
+⚔️ Infinity Anime ⚔️"""
+
+
+else:
+
+    caption = f"""🌟 پیشنهاد امروز
+
+🎬 {english_name}
+
+🔥 اگر دنبال یک انیمه جذاب هستی، این یکی رو هم امتحان کن!
+
+⭐ بهش از ۱۰ چند میدی؟
+
+⚔️ Infinity Anime ⚔️"""
+
+
+# -------------------------
 # دانلود عکس
+# -------------------------
+
 image_response = requests.get(
     image_url,
     headers={
@@ -110,7 +229,11 @@ image_response = requests.get(
 
 image_response.raise_for_status()
 
+
+# -------------------------
 # ارسال به تلگرام
+# -------------------------
+
 telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
 
 telegram_response = requests.post(
@@ -127,8 +250,14 @@ telegram_response = requests.post(
 
 telegram_response.raise_for_status()
 
-# ذخیره اسم انیمه برای جلوگیری از تکرار
+
+# -------------------------
+# ذخیره انیمه ارسال‌شده
+# -------------------------
+
 with open(POSTED_FILE, "a", encoding="utf-8") as f:
     f.write(ANIME_NAME + "\n")
 
-print(f"✅ {ANIME_NAME} posted successfully!")
+print(f"✅ Post sent!")
+print(f"🎬 Anime: {ANIME_NAME}")
+print(f"📝 Type: {POST_TYPE}")
