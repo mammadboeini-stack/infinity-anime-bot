@@ -1,4 +1,5 @@
 import os
+import random
 import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
@@ -9,22 +10,25 @@ ANILIST_URL = "https://graphql.anilist.co"
 
 
 def get_random_anime():
+    # یک صفحه تصادفی از انیمه‌ها انتخاب می‌کنیم
+    page_number = random.randint(1, 100)
+
     query = """
-    query {
-      Media(
-        type: ANIME,
-        isAdult: false,
-        sort: POPULARITY_DESC,
-        page: 1,
-        perPage: 1
-      ) {
-        id
-        title {
-          romaji
-          english
-        }
-        coverImage {
-          extraLarge
+    query ($page: Int) {
+      Page(page: $page, perPage: 1) {
+        media(
+          type: ANIME
+          isAdult: false
+          sort: POPULARITY_DESC
+        ) {
+          id
+          title {
+            romaji
+            english
+          }
+          coverImage {
+            extraLarge
+          }
         }
       }
     }
@@ -32,24 +36,46 @@ def get_random_anime():
 
     response = requests.post(
         ANILIST_URL,
-        json={"query": query},
-        headers={"User-Agent": "InfinityAnimeBot/1.0"},
+        json={
+            "query": query,
+            "variables": {
+                "page": page_number
+            }
+        },
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "InfinityAnimeBot/1.0"
+        },
         timeout=30
     )
+
+    if not response.ok:
+        print("AniList response:")
+        print(response.text)
 
     response.raise_for_status()
 
     data = response.json()
-    anime = data["data"]["Media"]
 
-    return anime
+    if "errors" in data:
+        raise Exception(f"AniList error: {data['errors']}")
+
+    media = data["data"]["Page"]["media"]
+
+    if not media:
+        raise Exception("هیچ انیمه‌ای پیدا نشد!")
+
+    return media[0]
 
 
 def save_anime(anime):
+    english = anime["title"].get("english") or ""
+
     with open("today_anime.txt", "w", encoding="utf-8") as f:
         f.write(str(anime["id"]) + "\n")
         f.write(anime["title"]["romaji"] + "\n")
-        f.write(anime["title"].get("english") or "" + "\n")
+        f.write(english + "\n")
         f.write(anime["coverImage"]["extraLarge"])
 
 
@@ -74,7 +100,9 @@ def load_anime():
 def send_photo(image_url, caption):
     image_response = requests.get(
         image_url,
-        headers={"User-Agent": "InfinityAnimeBot/1.0"},
+        headers={
+            "User-Agent": "InfinityAnimeBot/1.0"
+        },
         timeout=30
     )
 
@@ -82,7 +110,7 @@ def send_photo(image_url, caption):
 
     telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
 
-    response = requests.post(
+    telegram_response = requests.post(
         telegram_url,
         data={
             "chat_id": CHANNEL,
@@ -94,14 +122,13 @@ def send_photo(image_url, caption):
         timeout=30
     )
 
-    response.raise_for_status()
+    telegram_response.raise_for_status()
 
 
 def morning_post():
     anime = get_random_anime()
 
     romaji = anime["title"]["romaji"]
-    english = anime["title"].get("english") or romaji
     image = anime["coverImage"]["extraLarge"]
 
     save_anime(anime)
@@ -128,11 +155,7 @@ Guess the name and write it in the comments! 😎
 def evening_post():
     anime = load_anime()
 
-    romaji = anime["romaji"]
-    english = anime["english"]
-
-    if not english:
-        english = romaji
+    english = anime["english"] or anime["romaji"]
 
     caption = f"""🎯🔥 ANSWER!
 
@@ -150,7 +173,7 @@ The anime from this morning is:
 
     send_photo(anime["image"], caption)
 
-    print(f"✅ پست دوم ارسال شد: {romaji}")
+    print(f"✅ پست دوم ارسال شد: {english}")
 
 
 if POST_NUMBER == "morning":
