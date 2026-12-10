@@ -3,44 +3,37 @@ import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
+POST_NUMBER = os.environ.get("POST_NUMBER", "morning")
 
-ANIME_FILE = "today_anime.txt"
+ANILIST_URL = "https://graphql.anilist.co"
 
 
-# -------------------------
-# گرفتن یک انیمه جدید
-# -------------------------
-
-query = """
-query {
-  Media(
-    type: ANIME
-    isAdult: false
-    sort: RANDOM
-    perPage: 1
-  ) {
-    id
-    title {
-      romaji
-      english
+def get_random_anime():
+    query = """
+    query {
+      Media(
+        type: ANIME,
+        isAdult: false,
+        sort: POPULARITY_DESC,
+        page: 1,
+        perPage: 1
+      ) {
+        id
+        title {
+          romaji
+          english
+        }
+        coverImage {
+          extraLarge
+        }
+      }
     }
-    coverImage {
-      extraLarge
-    }
-    description(asHtml: false)
-  }
-}
-"""
-
-
-def get_anime():
+    """
 
     response = requests.post(
-        "https://graphql.anilist.co",
+        ANILIST_URL,
         json={"query": query},
-        headers={
-            "User-Agent": "InfinityAnimeBot/1.0"
-        },
+        headers={"User-Agent": "InfinityAnimeBot/1.0"},
         timeout=30
     )
 
@@ -52,99 +45,36 @@ def get_anime():
     return anime
 
 
-# -------------------------
-# صبح: سؤال
-# -------------------------
-
-def morning_post():
-
-    anime = get_anime()
-
-    anime_id = str(anime["id"])
-    anime_name = anime["title"]["english"] or anime["title"]["romaji"]
-    image_url = anime["coverImage"]["extraLarge"]
-
-    # ذخیره اطلاعات برای پست شب
-    with open(ANIME_FILE, "w", encoding="utf-8") as f:
-        f.write(anime_id + "\n")
-        f.write(anime_name + "\n")
-        f.write(image_url + "\n")
-
-    caption = f"""🎭🔥 چالش امروز!
-
-🇮🇷 فارسی:
-👀 به عکس نگاه کن و حدس بزن این چه انیمه‌ایه!
-
-💬 جوابت رو در دیدگاه‌ها بنویس.
-❌ جواب رو لو نده!
-
-🇬🇧 English:
-👀 Look at the picture and guess the anime!
-
-💬 Write your answer in the comments.
-❌ Don't spoil the answer!
-
-🌟 Infinity Anime 🌟"""
-
-    send_photo(image_url, caption)
-
-    print("✅ سوال امروز ارسال شد!")
-    print(f"🎬 جواب ذخیره شد: {anime_name}")
+def save_anime(anime):
+    with open("today_anime.txt", "w", encoding="utf-8") as f:
+        f.write(str(anime["id"]) + "\n")
+        f.write(anime["title"]["romaji"] + "\n")
+        f.write(anime["title"].get("english") or "" + "\n")
+        f.write(anime["coverImage"]["extraLarge"])
 
 
-# -------------------------
-# شب: جواب
-# -------------------------
-
-def evening_post():
-
-    if not os.path.exists(ANIME_FILE):
+def load_anime():
+    if not os.path.exists("today_anime.txt"):
         raise Exception("اطلاعات پست صبح پیدا نشد!")
 
-    with open(ANIME_FILE, "r", encoding="utf-8") as f:
+    with open("today_anime.txt", "r", encoding="utf-8") as f:
         lines = f.read().splitlines()
 
-    anime_name = lines[1]
-    image_url = lines[2]
+    if len(lines) < 4:
+        raise Exception("فایل today_anime.txt ناقص است!")
 
-    caption = f"""✅🔥 جواب چالش امروز!
+    return {
+        "id": lines[0],
+        "romaji": lines[1],
+        "english": lines[2],
+        "image": lines[3]
+    }
 
-🇮🇷 فارسی:
-
-🎬 جواب:
-{anime_name}
-
-👏 اگر درست حدس زدی، کارت عالی بود!
-
-💬 امتیازت رو از ۱۰ بنویس.
-
-🇬🇧 English:
-
-🎬 Answer:
-{anime_name}
-
-👏 If you guessed it correctly, great job!
-
-💬 Rate this anime from 1 to 10.
-
-🌟 Infinity Anime 🌟"""
-
-    send_photo(image_url, caption)
-
-    print("✅ جواب امروز ارسال شد!")
-
-
-# -------------------------
-# ارسال عکس به تلگرام
-# -------------------------
 
 def send_photo(image_url, caption):
-
     image_response = requests.get(
         image_url,
-        headers={
-            "User-Agent": "InfinityAnimeBot/1.0"
-        },
+        headers={"User-Agent": "InfinityAnimeBot/1.0"},
         timeout=30
     )
 
@@ -167,13 +97,67 @@ def send_photo(image_url, caption):
     response.raise_for_status()
 
 
-# -------------------------
-# مشخص کردن نوبت
-# -------------------------
+def morning_post():
+    anime = get_random_anime()
 
-POST_NUMBER = os.environ.get("POST_NUMBER", "1")
+    romaji = anime["title"]["romaji"]
+    english = anime["title"].get("english") or romaji
+    image = anime["coverImage"]["extraLarge"]
 
-if POST_NUMBER == "1":
+    save_anime(anime)
+
+    caption = f"""🎭🔥 GUESS THE ANIME!
+
+🇮🇷 فارسی:
+این انیمه رو می‌شناسی؟ 👀
+
+اسمش رو حدس بزن و توی کامنت بنویس! 😎
+
+🇬🇧 English:
+Do you know this anime? 👀
+
+Guess the name and write it in the comments! 😎
+
+⚔️ Infinity Anime ⚔️"""
+
+    send_photo(image, caption)
+
+    print(f"✅ پست اول ارسال شد: {romaji}")
+
+
+def evening_post():
+    anime = load_anime()
+
+    romaji = anime["romaji"]
+    english = anime["english"]
+
+    if not english:
+        english = romaji
+
+    caption = f"""🎯🔥 ANSWER!
+
+🇮🇷 جواب:
+انیمه‌ای که امروز صبح دیدید:
+
+🎬 {english}
+
+🇬🇧 Answer:
+The anime from this morning is:
+
+🎬 {english}
+
+⚔️ Infinity Anime ⚔️"""
+
+    send_photo(anime["image"], caption)
+
+    print(f"✅ پست دوم ارسال شد: {romaji}")
+
+
+if POST_NUMBER == "morning":
     morning_post()
-else:
+
+elif POST_NUMBER == "evening":
     evening_post()
+
+else:
+    raise Exception(f"POST_NUMBER نامعتبر است: {POST_NUMBER}")
