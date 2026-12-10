@@ -55,7 +55,9 @@ def get_anime():
             ANILIST_URL,
             json={
                 "query": query,
-                "variables": {"page": page}
+                "variables": {
+                    "page": page
+                }
             },
             timeout=30
         )
@@ -124,22 +126,28 @@ def send_photo(image_url, caption):
     response.raise_for_status()
 
 
-def send_poll(question, options):
+def send_poll():
     url = f"https://api.telegram.org/bot{TOKEN}/sendPoll"
 
     response = requests.post(
         url,
         data={
             "chat_id": CHANNEL,
-            "question": question,
-            "options": str(options).replace("'", '"'),
+            "question": "🔥 نظرت درباره این انیمه چیه؟ / What do you think about this anime?",
+            "options": (
+                '["😍 عالیه! / Amazing!",'
+                '"🔥 خوبه / Good",'
+                '"🙂 معمولیه / Average",'
+                '"❌ دوست ندارم / I don\'t like it"]'
+            ),
             "is_anonymous": "true"
         },
         timeout=30
     )
 
     if not response.ok:
-        print("نظرسنجی ارسال نشد:", response.text)
+        print("نظرسنجی ارسال نشد:")
+        print(response.text)
 
 
 TOPICS = [
@@ -201,7 +209,12 @@ def morning_post():
 
     title, question_fa, question_en = random.choice(TOPICS)
 
-    save_today(anime, question_fa, question_en)
+    save_today(
+        anime,
+        question_fa,
+        question_en
+    )
+
     save_used_id(anime["id"])
 
     caption = (
@@ -227,15 +240,7 @@ def morning_post():
 
     print("پست صبح ارسال شد!")
 
-    send_poll(
-        "🔥 نظرت درباره این انیمه چیه؟",
-        [
-            "😍 عالیه!",
-            "🔥 خوبه",
-            "🙂 معمولیه",
-            "❌ دوست ندارم"
-        ]
-    )
+    send_poll()
 
     print("نظرسنجی ارسال شد!")
 
@@ -271,7 +276,10 @@ def evening_post():
         "📢 @InfinityAnimeIR"
     )
 
-    send_photo(image_url, caption)
+    send_photo(
+        image_url,
+        caption
+    )
 
     print("پست شب ارسال شد!")
 
@@ -285,4 +293,4 @@ elif POST_NUMBER == "evening":
 else:
     raise Exception(
         "POST_NUMBER نامعتبر است: " + POST_NUMBER
-    )
+        )
