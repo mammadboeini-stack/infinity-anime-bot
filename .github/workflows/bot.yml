@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -59,15 +60,15 @@ jobs:
           POST_NUMBER: ${{ steps.post.outputs.number }}
         run: python bot.py
 
-      - name: Save today's anime
+      - name: Save bot data
         if: steps.post.outputs.number == 'morning'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add today_anime.txt
+          git add today_anime.txt posted_anime.txt
 
           if ! git diff --cached --quiet; then
-            git commit -m "Save today's anime"
+            git commit -m "Save anime data"
             git push
           fi
