@@ -1,34 +1,14 @@
 import os
 import requests
-from datetime import datetime
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHANNEL = "@InfinityAnimeIR"
 
-POSTED_FILE = "posted_anime.txt"
-
-# موضوع‌های روز
-TOPICS = [
-    "guess",
-    "character",
-    "facts",
-    "recommend",
-    "battle"
-]
-
-# -------------------------
-# خواندن انیمه‌های قبلی
-# -------------------------
-
-if os.path.exists(POSTED_FILE):
-    with open(POSTED_FILE, "r", encoding="utf-8") as f:
-        posted = set(x.strip() for x in f if x.strip())
-else:
-    posted = set()
+ANIME_FILE = "today_anime.txt"
 
 
 # -------------------------
-# انتخاب تصادفی از AniList
+# گرفتن یک انیمه جدید
 # -------------------------
 
 query = """
@@ -40,264 +20,160 @@ query {
     perPage: 1
   ) {
     id
-
     title {
       romaji
       english
     }
-
     coverImage {
       extraLarge
     }
-
-    characters(sort: FAVOURITES_DESC, perPage: 1) {
-      edges {
-        node {
-          name {
-            full
-          }
-        }
-      }
-    }
+    description(asHtml: false)
   }
 }
 """
 
 
-def get_random_anime():
+def get_anime():
 
-    for attempt in range(20):
+    response = requests.post(
+        "https://graphql.anilist.co",
+        json={"query": query},
+        headers={
+            "User-Agent": "InfinityAnimeBot/1.0"
+        },
+        timeout=30
+    )
 
-        response = requests.post(
-            "https://graphql.anilist.co",
-            json={
-                "query": query
-            },
-            headers={
-                "User-Agent": "InfinityAnimeBot/1.0"
-            },
-            timeout=30
-        )
+    response.raise_for_status()
 
-        response.raise_for_status()
+    data = response.json()
+    anime = data["data"]["Media"]
 
-        data = response.json()
-
-        anime = data.get("data", {}).get("Media")
-
-        if not anime:
-            continue
-
-        anime_id = str(anime["id"])
-
-        # اگر قبلاً ارسال نشده
-        if anime_id not in posted:
-            return anime, anime_id
-
-    raise Exception("Could not find a new anime.")
-
-
-anime, anime_id = get_random_anime()
+    return anime
 
 
 # -------------------------
-# اطلاعات انیمه
+# صبح: سؤال
 # -------------------------
 
-anime_name = (
-    anime["title"]["english"]
-    or anime["title"]["romaji"]
-)
+def morning_post():
 
-image_url = anime["coverImage"]["extraLarge"]
+    anime = get_anime()
 
-character = "Unknown"
+    anime_id = str(anime["id"])
+    anime_name = anime["title"]["english"] or anime["title"]["romaji"]
+    image_url = anime["coverImage"]["extraLarge"]
 
-if anime.get("characters", {}).get("edges"):
-    character = anime["characters"]["edges"][0]["node"]["name"]["full"]
+    # ذخیره اطلاعات برای پست شب
+    with open(ANIME_FILE, "w", encoding="utf-8") as f:
+        f.write(anime_id + "\n")
+        f.write(anime_name + "\n")
+        f.write(image_url + "\n")
 
-
-# -------------------------
-# موضوع همان روز
-# -------------------------
-
-today = datetime.utcnow().date()
-
-day_number = today.toordinal()
-
-topic = TOPICS[day_number % len(TOPICS)]
-
-
-# -------------------------
-# تشخیص نوبت پست
-# -------------------------
-
-post_number = os.environ.get("POST_NUMBER", "1")
-
-
-# -------------------------
-# ساخت متن فارسی + انگلیسی
-# -------------------------
-
-if topic == "guess":
-
-    if post_number == "1":
-
-        caption = f"""🎭🔥 حدس بزن انیمه چیه!
+    caption = f"""🎭🔥 چالش امروز!
 
 🇮🇷 فارسی:
-👀 به عکس نگاه کن و اسم انیمه رو حدس بزن!
+👀 به عکس نگاه کن و حدس بزن این چه انیمه‌ایه!
+
 💬 جوابت رو در دیدگاه‌ها بنویس.
-تقلب ممنوع! 😎
+❌ جواب رو لو نده!
 
 🇬🇧 English:
 👀 Look at the picture and guess the anime!
+
 💬 Write your answer in the comments.
-No cheating! 😎
+❌ Don't spoil the answer!
 
-⚔️ Infinity Anime ⚔️"""
+🌟 Infinity Anime 🌟"""
 
-    else:
+    send_photo(image_url, caption)
 
-        caption = f"""🎭🔥 چالش دوم امروز!
-
-🇮🇷 فارسی:
-👀 این یکی رو هم می‌تونی حدس بزنی؟
-💬 جواب رو در دیدگاه‌ها بنویس!
-
-🇬🇧 English:
-👀 Can you guess this one too?
-💬 Write your answer in the comments!
-
-⚔️ Infinity Anime ⚔️"""
+    print("✅ سوال امروز ارسال شد!")
+    print(f"🎬 جواب ذخیره شد: {anime_name}")
 
 
-elif topic == "character":
+# -------------------------
+# شب: جواب
+# -------------------------
 
-    caption = f"""⚔️🔥 شخصیت امروز
+def evening_post():
 
-🇮🇷 فارسی:
-🎬 انیمه: {anime_name}
-👤 شخصیت: {character}
+    if not os.path.exists(ANIME_FILE):
+        raise Exception("اطلاعات پست صبح پیدا نشد!")
 
-⭐ این شخصیت رو می‌شناسی؟
-💬 نظرت درباره این شخصیت چیه؟
+    with open(ANIME_FILE, "r", encoding="utf-8") as f:
+        lines = f.read().splitlines()
 
-🇬🇧 English:
-🎬 Anime: {anime_name}
-👤 Character: {character}
+    anime_name = lines[1]
+    image_url = lines[2]
 
-⭐ Do you know this character?
-💬 What do you think about them?
-
-⚔️ Infinity Anime ⚔️"""
-
-
-elif topic == "facts":
-
-    caption = f"""🧠🔥 اطلاعات جالب
+    caption = f"""✅🔥 جواب چالش امروز!
 
 🇮🇷 فارسی:
-🎬 انیمه: {anime_name}
 
-👀 درباره این انیمه چی می‌دونی؟
-💬 نظرت رو در دیدگاه‌ها بنویس!
+🎬 جواب:
+{anime_name}
 
-🇬🇧 English:
-🎬 Anime: {anime_name}
+👏 اگر درست حدس زدی، کارت عالی بود!
 
-👀 What do you know about this anime?
-💬 Tell us your opinion!
-
-⚔️ Infinity Anime ⚔️"""
-
-
-elif topic == "recommend":
-
-    caption = f"""🌟🔥 پیشنهاد امروز
-
-🇮🇷 فارسی:
-🎬 {anime_name}
-
-اگر دنبال یک انیمه جذاب هستی،
-این یکی رو هم امتحان کن! 😎
-
-⭐ از ۱۰ چه امتیازی بهش میدی؟
+💬 امتیازت رو از ۱۰ بنویس.
 
 🇬🇧 English:
-🎬 {anime_name}
 
-Looking for a great anime?
-Give this one a try! 😎
+🎬 Answer:
+{anime_name}
 
-⭐ What rating would you give it out of 10?
+👏 If you guessed it correctly, great job!
 
-⚔️ Infinity Anime ⚔️"""
+💬 Rate this anime from 1 to 10.
+
+🌟 Infinity Anime 🌟"""
+
+    send_photo(image_url, caption)
+
+    print("✅ جواب امروز ارسال شد!")
 
 
+# -------------------------
+# ارسال عکس به تلگرام
+# -------------------------
+
+def send_photo(image_url, caption):
+
+    image_response = requests.get(
+        image_url,
+        headers={
+            "User-Agent": "InfinityAnimeBot/1.0"
+        },
+        timeout=30
+    )
+
+    image_response.raise_for_status()
+
+    telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
+
+    response = requests.post(
+        telegram_url,
+        data={
+            "chat_id": CHANNEL,
+            "caption": caption
+        },
+        files={
+            "photo": ("anime.jpg", image_response.content)
+        },
+        timeout=30
+    )
+
+    response.raise_for_status()
+
+
+# -------------------------
+# مشخص کردن نوبت
+# -------------------------
+
+POST_NUMBER = os.environ.get("POST_NUMBER", "1")
+
+if POST_NUMBER == "1":
+    morning_post()
 else:
-
-    caption = f"""🔥⚔️ نبرد امروز!
-
-🇮🇷 فارسی:
-🎬 انیمه: {anime_name}
-
-💥 به نظرت قوی‌ترین شخصیت این انیمه کیه؟
-👊 جواب خودت رو بنویس!
-
-🇬🇧 English:
-🎬 Anime: {anime_name}
-
-💥 Who do you think is the strongest character?
-👊 Write your answer!
-
-⚔️ Infinity Anime ⚔️"""
-
-
-# -------------------------
-# دانلود عکس
-# -------------------------
-
-image_response = requests.get(
-    image_url,
-    headers={
-        "User-Agent": "InfinityAnimeBot/1.0"
-    },
-    timeout=30
-)
-
-image_response.raise_for_status()
-
-
-# -------------------------
-# ارسال به تلگرام
-# -------------------------
-
-telegram_url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
-
-telegram_response = requests.post(
-    telegram_url,
-    data={
-        "chat_id": CHANNEL,
-        "caption": caption
-    },
-    files={
-        "photo": ("anime.jpg", image_response.content)
-    },
-    timeout=30
-)
-
-telegram_response.raise_for_status()
-
-
-# -------------------------
-# ذخیره انیمه ارسال‌شده
-# -------------------------
-
-with open(POSTED_FILE, "a", encoding="utf-8") as f:
-    f.write(anime_id + "\n")
-
-print("✅ Post sent successfully!")
-print(f"🎬 Anime: {anime_name}")
-print(f"📅 Topic: {topic}")
-print(f"📝 Post number: {post_number}")
+    evening_post()
